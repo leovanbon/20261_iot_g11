@@ -1,0 +1,12 @@
+{
+  "guided_on_s": 1.925,
+  "guided_off_s": 1.37,
+  "relay_trigger": "HIGH",
+  "relay_contact": "NO",
+  "guided_high_on_s": 2.073,
+  "guided_high_off_s": 2.004,
+  "physical_observation": "Người dùng quan sát tại mạch trong lượt thử hai lệnh qua API và xác nhận quạt quay khi Bật, dừng khi Tắt. Mốc bắt đầu quay của cánh quạt chưa được bấm giờ.",
+  "radar_gate": 1,
+  "radar_hold_s": 15,
+  "tests_passed": 16
+}

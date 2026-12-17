@@ -1,4 +1,6 @@
-# Bằng chứng tiến độ phần mềm
+# Bằng chứng tiến độ tại Checkpoint 1
+
+Biên bản dưới đây ghi nhận kết quả tại mốc Checkpoint 1. Xem [README dự án](../README.md) để vận hành bản hiện tại và [bộ kết quả cuối kỳ](../evaluation/README.md) để đối chiếu kiểm thử mô phỏng, mạch thật và VPS.
 
 Đã triển khai luồng giả lập cảm biến → MQTT Mosquitto → backend Python → SQLite → dashboard web. Lệnh từ web đi qua API và MQTT tới simulator, có xác nhận thực thi. Đây là demo phần mềm với dữ liệu giả lập, chưa phải dữ liệu cảm biến thật.
 
