@@ -1,5 +1,7 @@
 # Hợp đồng MQTT và API
 
+Sơ đồ triển khai, lựa chọn giao thức và luồng lệnh nằm trong [tài liệu kiến trúc và thiết kế truyền thông](architecture.md).
+
 Các topic dùng QoS 1 và lệnh có thời hạn 5 giây. Thiết bị và máy chủ bỏ bản tin retain khi nhận lệnh. Tách topic theo phòng và kiểm tra `device_id` cùng nguồn thiết bị trước khi lưu số đo hoặc xác nhận lệnh.
 
 | Topic | Chiều | Nội dung |

@@ -11,7 +11,7 @@ ESP32 đo nhiệt độ, độ ẩm, CO₂ và hiện diện trong phòng học.
 | Máy chủ | Nginx, Mosquitto, backend Python lập lịch và SQLite theo phòng |
 | Ứng dụng | Dashboard web qua HTTPS cho quản lý tòa nhà và giảng viên |
 
-Lệnh đi từ dashboard qua REST API và MQTT tới ESP32. Thiết bị gửi ACK và báo lại trạng thái quạt trong bản tin số đo. [Mở dashboard trên VPS](https://iot.handsomeinformaticsclub.xyz/) · [Hợp đồng MQTT và API](docs/protocol.md)
+Lệnh đi từ dashboard qua REST API và MQTT tới ESP32. Thiết bị gửi ACK và báo lại trạng thái quạt trong bản tin số đo. [Mở dashboard trên VPS](https://iot.handsomeinformaticsclub.xyz/) · [Kiến trúc và thiết kế truyền thông](docs/architecture.md) · [Hợp đồng MQTT và API](docs/protocol.md)
 
 ## Chạy bản demo
 
