@@ -208,133 +208,56 @@ def workbook(output, profile, run, lab, cases, pairs, groups, rows):
     book.save(output/'so-lieu-bao-cao.xlsx')
 
 
-def report(output, profile, run, cases, groups, rows):
+def report(output, profile):
     metric_rows = []
-    for key, s in profile['metrics'].items():
+    for key, stats in profile['metrics'].items():
         digits = 0 if key == 'co2' else 1
-        metric_rows.append('| '+NAMES[key]+' | '+number(s['n'])+' | '+' | '.join(
-            number(s[p], digits) for p in ('min', 'p05', 'p50', 'p95', 'max'))+' |')
-    volume = run['parameters']['volume_m3']
-    missing = profile['modern_sequence_expected']-profile['modern_sequence_received']
-    lag = profile['approx_capture_to_sqlite_s']
+        values = [number(stats[p], digits) for p in ('min', 'p05', 'p50', 'p95', 'max')]
+        metric_rows.append('| '+' | '.join([NAMES[key], number(stats['n']), *values])+' |')
     co2 = profile['co2_statuses']
-    rejected = profile['command_rejections'].get('Waiting for NTP', 0)
-    case = [r for r in cases if (r['scenario'], r['class_size'], r['seed']) == ('trao_doi_vua', '35', '473503')]
-    a = next(r for r in case if r['policy'] == BASELINE)
-    b = next(r for r in case if r['policy'] == PREVENT)
-    forecast_a, forecast_b = run['presence']
-    calibration = run['calibration']
-    noise = calibration['noise']
+    missing = profile['modern_sequence_expected'] - profile['modern_sequence_received']
+    lag = profile['approx_capture_to_sqlite_s']
+    ntp_rejections = profile['command_rejections'].get('Waiting for NTP', 0)
     lines = [
-        '# Kết quả đo và đánh giá hệ thống IoT nhóm 11',
+        '# Số đo từ ESP32 lưu trên VPS',
         '',
-        '## 1. Đo thật trên bộ mẫu',
+        f"SQLite có **{number(profile['samples'])} bản ghi** từ {local_date(profile['first_sample'])} đến "
+        f"{local_date(profile['last_sample'])} (UTC+7). Cửa sổ đo dài {number(profile['span_hours'], 2)} giờ "
+        f"và có gián đoạn. Chốt thống kê lúc {local_date(profile['snapshot_at'])}.",
         '',
-        f"Trích thống kê SQLite lúc {local_date(profile['snapshot_at'])} (UTC+7). Có **{number(profile['samples'])} bản ghi** từ ESP32, "
-        f"từ {local_date(profile['first_sample'])} đến {local_date(profile['last_sample'])}, trải qua **{number(profile['span_hours'], 2)} giờ** có gián đoạn. "
-        f"Cả ba kênh có giá trị được receiver chấp nhận ở {number(profile['all_three_valid'])} bản ghi "
-        f"({pct(profile['all_three_valid'], profile['samples'])}).",
-        '',
-        '| Kênh đo | Mẫu hợp lệ | Nhỏ nhất | P05 | Trung vị | P95 | Lớn nhất |',
+        '| Kênh | Mẫu hợp lệ | Min | P05 | Trung vị | P95 | Max |',
         '|---|---:|---:|---:|---:|---:|---:|',
         *metric_rows,
         '',
-        f"- CO₂ vượt ngưỡng demo 1.000 ppm ở {number(profile['co2_above_1000'])}/{number(co2['ok'])} mẫu hợp lệ "
-        f"({pct(profile['co2_above_1000'], co2['ok'])}). Cảm biến báo làm nóng ở {number(co2.get('warmup', 0))} mẫu "
-        f"và lỗi UART ở {number(co2.get('uart_error', 0))} mẫu. Các cờ lỗi được giữ trong thống kê.",
-        f"- DHT22 có {number(profile['temperature_below_0'])} mẫu dưới 0 °C. Giá trị gốc vẫn nằm trong bảng, "
-        "còn mô phỏng lấy trung vị làm mức nền. Đợt đo chưa đi kèm cảm biến tham chiếu để đánh giá độ chính xác tuyệt đối.",
-        f"- Có {number(profile['backfilled'])} mẫu gửi bù ({pct(profile['backfilled'], profile['samples'])}). "
-        f"Khoảng cách trung vị giữa hai mẫu trên trục thời gian là {number(profile['capture_interval_s']['p50'], 3)} s. "
-        f"Sau khi xếp các mẫu theo thời điểm đo của lịch sử, vẫn có {number(profile['capture_gaps_over_15s'])} khoảng cách trên 15 s. "
-        f"Trong {number(profile['modern_boots'])} phiên khởi động của firmware mới, SQLite có {number(profile['modern_sequence_received'])}"
-        f"/{number(profile['modern_sequence_expected'])} số thứ tự, thiếu {number(missing)} ({pct(missing, profile['modern_sequence_expected'])}). "
-        "Mẫu số tính từ số thứ tự nhỏ nhất đến lớn nhất trong từng phiên. Các khoảng trước mẫu đầu, sau mẫu cuối và khi thiết bị mất nguồn nằm ngoài phép tính.",
-        f"- Ước lượng từ dấu giờ đo của ESP32 đến thời điểm nhận bản tin ở VPS có P50 {number(lag['p50'], 3)} s "
-        f"và P95 {number(lag['p95'], 3)} s trên {number(lag['n'])} mẫu gửi mới có tuổi khi gửi ≤ 1 s, có dấu giờ lệch thời điểm nhận ≤ 15 s. "
-        "Dấu giờ mạch có độ phân giải một giây. Đây là độ trễ tới bộ nhận, trước bước hiển thị.",
-        f"- mmWave báo có người ở {number(profile['presence_detected'])}/{number(profile['presence_reported'])} bản ghi có cờ hiện diện. "
-        "Chưa có nhãn đối chứng vào/ra cho đợt đo, nên tỷ lệ này mô tả tín hiệu mà thiết bị gửi.",
-        f"- Trong khoảng đo, VPS có {rejected} ACK từ chối đồng bộ lịch với lý do `Waiting for NTP`. "
-        "Số đếm theo lệnh lưu trong SQLite, gồm cả các lần thử lại. Phân bố trạng thái có trong workbook.",
+        '![Thống kê số đo ESP32 theo giờ](do-that-theo-gio.png)',
         '',
-        '![Thống kê số đo thật theo giờ](do-that-theo-gio.png)',
+        '## Chất lượng dữ liệu',
         '',
-        '## 2. Mô phỏng CO₂ và thông gió phòng học',
+        f"- Receiver chấp nhận cả ba kênh ở {number(profile['all_three_valid'])} bản ghi "
+        f"({pct(profile['all_three_valid'], profile['samples'])}). Trong số mẫu CO₂ hợp lệ, "
+        f"{number(profile['co2_above_1000'])} mẫu vượt ngưỡng điều khiển 1.000 ppm "
+        f"({pct(profile['co2_above_1000'], co2['ok'])}). Cảm biến báo làm nóng ở "
+        f"{number(co2.get('warmup', 0))} mẫu và lỗi UART ở {number(co2.get('uart_error', 0))} mẫu.",
+        f"- DHT22 ghi {number(profile['temperature_below_0'])} mẫu dưới 0 °C. "
+        "Bảng giữ giá trị gốc. Cần cảm biến tham chiếu để đánh giá sai số tuyệt đối.",
+        f"- Radar báo có người ở {number(profile['presence_detected'])}/{number(profile['presence_reported'])} mẫu "
+        "có cờ hiện diện. Đợt đo thiếu nhãn vào/ra để tính tỷ lệ phát hiện đúng.",
         '',
-        f"Giả định phòng trộn đều {volume} m³, CO₂ ngoài trời 420 ppm, phát thải 0,0045 L/s/người, "
-        "tốc độ trao đổi khi tắt quạt 0,5 ACH. Các giá trị này là tham số kịch bản. "
-        "Đợt đo bộ mẫu cung cấp mức CO₂ ban đầu trong khoảng P50–P95, trung vị nhiệt/ẩm và dao động ngắn hạn "
-        "ước lượng từ P68 độ lớn chênh lệch giữa các mẫu cách nhau 4–6 s. Độ lệch chuẩn của nhiễu thêm vào là "
-        f"{number(noise['temperature'], 2)} °C, {number(noise['humidity'], 3)} điểm %RH và {number(noise['co2'], 2)} ppm. "
-        f"Xác suất mẫu CO₂ lỗi ngoài warm-up là {pct(calibration['missing_co2_probability'], 1)}. "
-        "Quạt tuần hoàn giữ nguyên trao đổi khí ngoài. Giá trị 1.000 ppm là ngưỡng điều khiển của demo. "
-        "[Mô hình CO₂ trong nhà của NIST](https://www.nist.gov/publications/indoor-carbon-dioxide-metric-analysis-tool). "
-        "[Tốc độ phát CO₂ theo người](https://www.nist.gov/publications/carbon-dioxide-generation-rates-building-occupants).",
+        '## Gửi bù, khoảng trống và giờ thiết bị',
         '',
-        f"Chạy {run['ventilation_trials']//2} cặp, gồm 4 mức thông gió × 3 sĩ số (20, 35, 50) × 5 seed. "
-        "Hai nhánh dùng cùng điều kiện ban đầu, giờ đến thực tế, chuỗi hiện diện, nhiễu và lỗi cảm biến. "
-        "Nhánh thông gió trước dùng cùng luật ngưỡng với nhánh cơ sở và thêm 5, 10 hoặc 15 phút chạy trước lịch. "
-        f"Mỗi lượt dài 2 giờ, bước 5 giây, tổng {number(run['ventilation_rows'])} dòng. Chênh lệch dưới đây tính theo từng cặp "
-        "bằng kết quả có thông gió trước trừ kết quả theo ngưỡng, rồi lấy trung vị trong mỗi nhóm.",
+        f"- Có {number(profile['backfilled'])} mẫu gửi bù. Trung vị khoảng cách giữa các mẫu là "
+        f"{number(profile['capture_interval_s']['p50'], 3)} s và còn "
+        f"{number(profile['capture_gaps_over_15s'])} khoảng trống trên 15 s trong lịch sử.",
+        f"- Trong {number(profile['modern_boots'])} phiên khởi động có số thứ tự mẫu, thiếu {number(missing)}/"
+        f"{number(profile['modern_sequence_expected'])} số thứ tự "
+        f"({pct(missing, profile['modern_sequence_expected'])}). Phép đếm lấy dải từ mẫu đầu đến mẫu cuối của mỗi phiên.",
+        f"- Trên {number(lag['n'])} mẫu mới qua bộ lọc tuổi và lệch giờ, thời gian ước lượng từ lúc đo tới VPS "
+        f"có P50 {number(lag['p50'], 3)} s và P95 {number(lag['p95'], 3)} s. Mốc kết thúc là lúc VPS nhận bản tin.",
+        f"- SQLite ghi {ntp_rejections} lượt đồng bộ lịch bị từ chối với lý do `Waiting for NTP`, "
+        "gồm các lần backend gửi lại.",
         '',
-        '| Kịch bản | ACH khi bật | Cặp giảm CO₂ lúc vào lớp | Δ CO₂ lúc vào (ppm) | Δ phút có người trên 1.000 ppm | Δ phút quạt chạy |',
-        '|---|---:|---:|---:|---:|---:|',
-    ]
-    for group in groups:
-        scenario = group['scenario']
-        lines.append(
-            f"| {SCENARIOS[scenario]} | {number(run['parameters']['ach_on'][scenario], 1)} | "
-            f"{group['entry_improved']}/{group['pairs']} | {number(group['entry_co2_ppm'], 2)} | "
-            f"{number(group['occupied_minutes_over_1000'], 2)} | {number(group['fan_minutes'], 2)} |"
-        )
-    lines += [
-        '',
-        f"Ví dụ phòng giả định 35 người và 3,5 ACH khi bật quạt, CO₂ lúc vào lớp lần lượt là "
-        f"{number(float(a['entry_co2_ppm']), 2)} và {number(float(b['entry_co2_ppm']), 2)} ppm. "
-        f"Tổng thời gian quạt chạy lần lượt là {number(float(a['fan_minutes']), 2)} và {number(float(b['fan_minutes']), 2)} phút. "
-        "Giảm CO₂ đầu giờ có thể đi kèm tăng thời gian quạt chạy. Kịch bản tuần hoàn chỉ thay đổi lịch bật quạt, "
-        "vì lưu lượng khí ngoài trong mô hình giữ cố định.",
-        '',
-        '![Hai phương án trên cùng một kịch bản mô phỏng](mo-phong-so-sanh.png)',
-        '',
-        '## 3. Đánh giá dự đoán hiện diện trên dữ liệu mô phỏng',
-        '',
-        "Tạo 8 tuần có lịch học, giờ đến lệch lịch, tiết hủy và một số khung sử dụng lặp lại ngoài thời khóa biểu. "
-        "Sáu tuần đầu tạo lịch sử, hai tuần cuối dành riêng để chấm điểm. Nhãn có người được gán khi phòng có người ít nhất "
-        "15 phút trong khung 30 phút. Lịch sử giả lập cảm biến dùng tỷ lệ âm giả và dương giả giả định 2%. "
-        "Bản kết hợp dùng hàm dự đoán hiện có trong backend và chỉ nhìn lịch sử trước tập kiểm tra.",
-        '',
-        '| Phương án | Khung | Accuracy | Precision | Recall | F1 | TP / TN / FP / FN |',
-        '|---|---:|---:|---:|---:|---:|---|',
-    ]
-    for name, result in [('Thời khóa biểu', forecast_a), ('Thời khóa biểu + lịch sử', forecast_b)]:
-        lines.append(f"| {name} | {result['slots']} | "+' | '.join(
-            pct(result[key], 1) for key in ('accuracy', 'precision', 'recall', 'f1')
-        )+f" | {result['tp']} / {result['tn']} / {result['fp']} / {result['fn']} |")
-    lines += [
-        '',
-        '## 4. Đối chiếu yêu cầu báo cáo',
-        '',
-        'Các mốc dưới đây lấy từ slide 6 của báo cáo Checkpoint 1 nhóm 11 (`iot-1.pdf`).',
-        '',
-        '| Yêu cầu | Nguồn | Quan sát | Kết luận |',
-        '|---|---|---|---|',
-        *[f'| {code} – {target} | {source} | {result} | {status} |'
-          for code, target, source, result, status in rows],
-        '',
-        'Các phép đo độ trễ cục bộ dùng MQTT và backend thật với dữ liệu từ simulator. Kiểm thử lưu trữ nạp lô vào '
-        'SQLite tạm và gọi hàm truy vấn lịch sử của ứng dụng. Thời gian truy vấn phản ánh máy chạy phép thử này. '
-        'Các phép thử này dùng thư mục dữ liệu và cổng riêng.',
-        '',
-        '## Dữ liệu và cách tái lập',
-        '',
-        '- [Workbook tổng hợp](so-lieu-bao-cao.xlsx) có bảng đo thật, số liệu theo giờ, độ trễ từng lượt, bảng NFR và kết quả mô phỏng.',
-        '- [Thống kê VPS](do-that-vps.json) gồm kết quả tổng hợp, theo giờ, phân bố và ACK. `data_origin=measured`.',
-        '- [Chuỗi thông gió 5 giây](mo-phong-thong-gio.csv.gz) và [kết quả từng lượt](ket-qua-thong-gio.csv) có nhãn `data_origin=synthetic`.',
-        '- [Dữ liệu dự đoán](du-doan-hien-dien-kiem-tra.csv), [offline 10 phút](kich-ban-offline-10-phut.csv) và [tải 7 ngày](tai-sqlite-7-ngay.csv.gz) đều là dữ liệu mô phỏng.',
-        '- [Chi tiết đo thời gian demo](do-tre-demo-local.json) và [tham số mô phỏng, kết quả benchmark](ket-qua-chay.json).',
-        '- [Hướng dẫn chạy lại](../README.md).',
+        '[Thống kê JSON](do-that-vps.json) · [Benchmark từ ESP32 tới Firefox](benchmark-cuoi-ky.md) · '
+        '[Cách trích thống kê](../../README.md).',
         '',
     ]
     (output/'bao-cao-ket-qua.md').write_text('\n'.join(lines), encoding='utf-8')
@@ -355,7 +278,7 @@ def main():
     plot_measured(profile, output)
     plot_case(output)
     workbook(output, profile, run, lab, cases, pairs, groups, rows)
-    report(output, profile, run, cases, groups, rows)
+    report(output, profile)
 
 
 if __name__ == '__main__':

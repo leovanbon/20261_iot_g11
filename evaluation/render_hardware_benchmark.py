@@ -108,85 +108,60 @@ def main():
         delay = offline['last_sample_to_offline_dom_s']
         rows.append(f"| NFR3 · báo ngoại tuyến trong 15 s | Một lần gián đoạn khi nạp firmware | {fmt(delay)} s |")
     lines = [
-        '# Kiểm thử thiết bị thật và dashboard cuối kỳ',
+        '# Benchmark ESP32 và dashboard',
         '',
-        f'Đo ngày {frozen} với ESP32 thật, VPS đang triển khai và Firefox chạy dashboard qua HTTPS. '
-        'Các số dưới đây là kết quả chạy thật trên hệ thống.',
+        f'Phép đo hiển thị ngày {frozen} dùng ESP32, VPS Ubuntu và Firefox qua HTTPS. '
+        'NFR1 bắt đầu từ dấu giờ lấy mẫu trên ESP32. NFR2 bắt đầu khi bấm nút quạt.',
         '',
-        '## Kiểm tra lệnh quạt',
-        '',
-        'Nút **Bật quạt** gửi fan=true, nút **Tắt quạt** gửi fan=false. Khi chạy thủ công, '
-        f'ESP32 áp dụng trạng thái vào GPIO26 rồi phát ACK. Lệnh Bật đặt GPIO26 ở {on_level}, '
-        f'lệnh Tắt đặt chân ở {off_level}. {relay_config}',
-        '',
-        f"Trong phép thử hai lệnh qua API, client nhận ACK của Bật sau {fmt(guided_on)} s và Tắt sau "
-        f"{fmt(guided_off)} s. Hai bản tin mới lần lượt xác nhận fan=true và fan=false."
-        if guided_on is not None and guided_off is not None else '',
-        f"Trong benchmark trình duyệt ngày {command_date}"
-        + (" sau khi chuyển sang kích mức cao" if command_file == commands_at_high else "")
-        + f", {n_logical}/{len(commands)} bản tin sau lệnh phản ánh đúng "
-        "giá trị được yêu cầu. Phép đo ACK kết thúc khi dashboard hiển thị xác nhận của ESP32.",
-        '',
-        board.get('physical_observation', 'Cần xác nhận chuyển động của cánh quạt bằng quan sát tại mạch.'),
-        '',
-        f"Bộ kiểm thử tích hợp và đơn vị của dự án đạt {board['tests_passed']}/{board['tests_passed']} phép thử."
-        if board.get('tests_passed') else '',
-        '',
-        '## Benchmark độ trễ',
-        '',
-        '| Hạng mục | Lượt đạt hoặc phạm vi đo | P50 / P95 / lớn nhất (s) |',
+        '| Chỉ tiêu | Số lượt | P50 / P95 / tối đa (s) |',
         '|---|---:|---:|',
         *rows,
         '',
-        f"Chuỗi hiển thị gồm {len(display)} bản tin liên tiếp theo số thứ tự ESP32. "
-        f"Ước lượng thời gian từ lúc đo đến VPS là {triplet(receiver)} s. "
-        f"Từ thời điểm VPS tiếp nhận đến lúc DOM cập nhật là {triplet(browser)} s. "
-        "Dấu giờ đo trên ESP32 làm tròn theo giây, nên các số từ thời điểm đo là ước lượng. "
-        f"RTT nhỏ nhất dùng để đối chiếu đồng hồ trình duyệt và VPS là {fmt(display_result['clock_probe_rtt_s']*1000,1)} ms.",
+        '![Độ trễ từng lượt hiển thị và ACK](benchmark-cuoi-ky.png)',
         '',
-        '![Độ trễ hiển thị và ACK trên dashboard](benchmark-cuoi-ky.png)',
+        f"Từ lúc lấy mẫu tới VPS, P50 / P95 / tối đa là {triplet(receiver)} s. "
+        f"Từ lúc VPS nhận tới khi DOM cập nhật, ba mốc là {triplet(browser)} s. "
+        "Dấu giờ ESP32 có độ phân giải một giây. "
+        f"RTT nhỏ nhất khi đối chiếu đồng hồ trình duyệt và VPS là {fmt(display_result['clock_probe_rtt_s']*1000,1)} ms.",
         '',
+        '## Đối chiếu lệnh quạt tại mạch',
+        '',
+        relay_config + f' GPIO26 ở {on_level} khi bật và {off_level} khi tắt.',
+        f'Ngày {command_date}, {n_logical}/{len(commands)} bản tin mới sau lệnh khớp với trạng thái yêu cầu.',
     ]
+    if guided_on is not None and guided_off is not None:
+        lines.append(f'Thử riêng qua API, ACK Bật đến sau {fmt(guided_on)} s, ACK Tắt sau {fmt(guided_off)} s.')
+    if board.get('physical_observation'):
+        lines.append(board['physical_observation'])
     if offline:
         delay = offline['last_sample_to_offline_dom_s']
-        recovery = offline['offline_to_online_dom_s']
         lines += [
-            f"Dòng NFR3 tính từ lúc VPS nhận bản tin cuối đến khi DOM báo ngoại tuyến. "
-            f"Thời gian từ lúc báo ngoại tuyến đến khi giao diện báo kết nối lại là {fmt(recovery)} s. "
-            f"RTT dùng đối chiếu đồng hồ trong lần đo này là {fmt(offline['clock_probe_rtt_s']*1000,1)} ms. "
-            + ('Giá trị quan sát ở sát mốc 15 s.' if abs(delay-15) < .05 else
-               'Lần quan sát nằm trong mốc 15 s.' if delay <= 15 else 'Lần quan sát vượt mốc 15 s.'),
             '',
+            '## Mất kết nối và phục hồi',
+            '',
+            f"Trong một lần nạp firmware, dashboard hiện ngoại tuyến sau {fmt(delay)} s "
+            f"kể từ lúc VPS nhận mẫu cuối. Sau thêm {fmt(offline['offline_to_online_dom_s'])} s, "
+            f"dashboard báo kết nối lại. RTT đối chiếu đồng hồ là {fmt(offline['clock_probe_rtt_s']*1000,1)} ms.",
         ]
     if board.get('radar_gate'):
         lines += [
+            '',
             '## Cấu hình radar sau kiểm thử',
             '',
-            f"Đã thu vùng thử về gate {board['radar_gate']}, tương ứng bước khoảng cách khoảng 0,7 m. "
-            f"Đọc lại sau khi khởi động radar xác nhận thời gian giữ {board['radar_hold_s']} giây. "
-            "Firmware giám sát đọc OT2 qua GPIO32.",
-            '',
+            f"LD2420 dùng gate {board['radar_gate']} và thời gian giữ {board['radar_hold_s']} giây. "
+            "ESP32 đọc OT2 tại GPIO32.",
         ]
     lines += [
-        '## Bằng chứng bổ sung từ đợt đo trước',
         '',
-        'NFR4 có thử nghiệm SQLite cục bộ trên 120.960 bản ghi mô phỏng, tương đương 7 ngày ở chu kỳ 5 s. '
-        'NFR5 có thử nghiệm gửi bù thực tế sau khi gián đoạn broker 27 s và kịch bản mất mạng 10 phút trên mô hình. '
-        'Chưa có kết quả nghiệm thu điều khiển vật lý liên tục 10 phút khi offline.',
+        '## Từng lượt đo',
         '',
-        'Chi tiết có trong [bộ số liệu thực nghiệm trước](bao-cao-ket-qua.md).',
-        '',
-        '## Tệp đính kèm',
-        '',
-        '- [CSV tổng hợp theo lượt](benchmark-cuoi-ky.csv)',
-        '- [Chi tiết 20 lần hiển thị](do-tre-hien-thi-thiet-bi-that.json)',
-        f'- [Chi tiết {len(commands)} lệnh quạt]({command_file})',
+        '- [Bảng CSV](benchmark-cuoi-ky.csv)',
+        '- [Thời điểm DOM cập nhật](do-tre-hien-thi-thiet-bi-that.json)',
+        f'- [Lệnh trên trình duyệt]({command_file})',
     ]
-    if command_file == commands_at_high:
-        lines.append(f'- [Chi tiết lệnh quạt trước khi chỉnh cực tính]({baseline_commands})')
     if offline:
-        lines.append('- [Chi tiết chuyển trạng thái ngoại tuyến](do-tre-offline-thiet-bi-that.json)')
-    lines.extend(['', '[Cách tái lập phép đo](../README.md).', ''])
+        lines.append('- [Ngoại tuyến và phục hồi](do-tre-offline-thiet-bi-that.json)')
+    lines.extend(['', '[Cách chạy lại phép đo](../../README.md).', ''])
     (RESULTS / 'benchmark-cuoi-ky.md').write_text('\n'.join(lines), encoding='utf-8')
     csv_export(display, commands, offline)
     plots(display, commands)

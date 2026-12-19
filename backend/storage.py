@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS commands(id TEXT PRIMARY KEY, created REAL, payload T
 def encode(payload):
     return json.dumps(payload, separators=(',', ':'), allow_nan=False)
 
+def is_online(received, now):
+    return received is not None and now-received < OFFLINE_SECONDS
+
 def latest(db, room):
     row = db.execute("""
         SELECT received,payload FROM readings WHERE json_extract(payload, '$.source')=?

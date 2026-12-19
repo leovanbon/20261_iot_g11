@@ -1,23 +1,21 @@
 import ipaddress
 import json
 import os
-import sqlite3
-import subprocess
 import sys
 import threading
 import time
-import uuid
-from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from backend.access import SESSION_LIFETIME, Sessions, load_site, session_cookie
-from backend.planning import fan_windows, lead_seconds, predictions, save_class, save_override
+from backend.commands import deliver, queue_command, recent_commands, sync_status
+from backend.planning import fan_windows, predictions, save_class, save_override
 from backend.receiver import Receiver
-from backend.storage import OFFLINE_SECONDS, RoomStorage, latest
-from common import publish, validate_config
+from backend.scheduler import scheduler
+from backend.storage import RoomStorage, is_online, latest
+from common import validate_config
 
 ROOT = Path(__file__).resolve().parents[1]
 ROOMS, USERS = load_site()
@@ -28,11 +26,6 @@ if SECURE_COOKIE and not os.getenv('IOT_SITE_CONFIG'):
     raise SystemExit('IOT_SITE_CONFIG is required with secure cookies')
 STORE = RoomStorage(os.getenv('DATA_DIR', ROOT/'data'), ROOMS)
 SESSIONS = Sessions(USERS, ROOMS, STORE.directory/'accounts.sqlite', secure=SECURE_COOKIE)
-ACK_SECONDS = 5
-
-def is_online(received, now):
-    return received is not None and now-received < OFFLINE_SECONDS
-
 overview_cache = {}
 overview_lock = threading.Lock()
 for room in ROOMS.values():
@@ -42,83 +35,6 @@ for room in ROOMS.values():
 def record_latest(room, received, payload):
     with overview_lock:
         overview_cache[room.id] = (received, payload)
-
-def queue_command(db, room, kind, value, now, actor=None):
-    cmd = {'id': uuid.uuid4().hex, 'type': kind, 'value': value,
-           'expires_at': now+ACK_SECONDS, 'target': room.device_id}
-    if actor:
-        cmd['actor'] = actor
-    db.execute('INSERT INTO commands VALUES(?,?,?,?,NULL)',
-               (cmd['id'], now, json.dumps(cmd), 'pending'))
-    if kind == 'schedule':
-        db.execute('INSERT INTO schedule_commands VALUES (?,?,?)', (room.source, value['revision'], cmd['id']))
-    return cmd
-
-def deliver(room, cmd):
-    try:
-        publish('command', {key: value for key, value in cmd.items() if key != 'actor'}, room.id)
-        return True
-    except (OSError, subprocess.SubprocessError):
-        with STORE.connection(room) as db:
-            db.execute("UPDATE commands SET status='send_failed' WHERE id=? AND status='pending'", (cmd['id'],))
-        return False
-
-def sync_status(db, room, now):
-    row = db.execute("""
-        SELECT commands.* FROM schedule_commands JOIN commands USING(id)
-        WHERE source=? AND json_extract(payload, '$.target')=? ORDER BY revision DESC LIMIT 1
-        """, (room.source, room.device_id)).fetchone()
-    if row is None:
-        return None
-    result = dict(row)
-    result['value'] = json.loads(result.pop('payload'))['value']
-    if result['status'] == 'pending' and now >= result['created']+ACK_SECONDS:
-        result['status'] = 'timeout'
-    return result
-
-def sync_schedule(room):
-    now = time.time()
-    with STORE.connection(room) as db:
-        received, reading = latest(db, room)
-        if not is_online(received, now) or 'mode' not in reading:
-            return
-        events = predictions(db, room.source, reading, int(now))
-        for event in events:
-            if event['override'] is None and 0 < event['start']-now <= 15*60:
-                db.execute('INSERT OR IGNORE INTO plan_leads VALUES (?,?,?,?)',
-                           (room.source, event['key'], event['start'], lead_seconds(reading)))
-        db.execute('DELETE FROM plan_leads WHERE start<?', (now-86400,))
-        db.execute('DELETE FROM plan_overrides WHERE expires<=?', (now,))
-        windows = fan_windows(events, now)
-        last = sync_status(db, room, now)
-        observed = reading.get('schedule_revision', 0)
-        if type(observed) is not int or not 0 <= observed < 2**53-1:
-            observed = 0
-        if last:
-            value = last['value']
-            same = windows == value['windows']
-            if last['status'] == 'pending':
-                return
-            if same and last['status'] == 'applied' and (
-                    observed == value['revision'] or received <= last['created']+5):
-                return
-            if same and last['status'] != 'applied' and now-last['created'] < 8:
-                return
-        version = max(int(now*1000), observed+1, last['value']['revision']+1 if last else 1)
-        cmd = queue_command(db, room, 'schedule', {'revision': version, 'windows': windows}, now)
-    deliver(room, cmd)
-
-def safe_sync(room):
-    try:
-        sync_schedule(room)
-    except (sqlite3.Error, ValueError) as error:
-        print('Schedule sync:', room.id, error, flush=True)
-
-def scheduler():
-    with ThreadPoolExecutor(max_workers=min(8, len(ROOMS))) as pool:
-        while True:
-            list(pool.map(safe_sync, ROOMS.values()))
-            time.sleep(2)
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self, data, status=200, cookie=None):
@@ -203,18 +119,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/api/state':
             with STORE.connection(room) as db:
                 received, reading = latest(db, room)
-                cmds = [dict(r) for r in db.execute("""
-                    SELECT * FROM commands WHERE coalesce(json_extract(payload, '$.target'), 'esp32-sim-01')=?
-                    AND json_extract(payload, '$.type')!='schedule' ORDER BY created DESC LIMIT 10
-                    """, (room.device_id,))]
-                for cmd in cmds:
-                    if user.role != 'manager':
-                        value = json.loads(cmd['payload'])
-                        if value.get('actor') != user.name:
-                            value.pop('actor', None)
-                            cmd['payload'] = json.dumps(value)
-                    if cmd['status'] == 'pending' and now >= cmd['created']+ACK_SECONDS:
-                        cmd['status'] = 'timeout'
+                cmds = recent_commands(db, room, user, now)
             return self.reply({'online': is_online(received, now), 'server_time': now, 'source': room.source,
                                'last_received': received, 'reading': reading, 'commands': cmds})
         if url.path == '/api/history':
@@ -350,14 +255,14 @@ class Handler(BaseHTTPRequestHandler):
             if room.source == 'hardware' and (not is_online(received, now) or 'mode' not in reading):
                 return self.reply({'error': 'ESP32 ngoại tuyến hoặc dùng firmware chỉ giám sát'}, 409)
             cmd = queue_command(db, room, kind, value, now, user.name)
-        if not deliver(room, cmd):
+        if not deliver(STORE, room, cmd):
             return self.reply({'id': cmd['id'], 'error': 'Không kết nối được broker'}, 503)
         return self.reply({'id': cmd['id'], 'status': 'pending'}, 202)
 
 if __name__ == '__main__':
     receiver = Receiver(ROOMS, STORE, on_reading=record_latest)
     threading.Thread(target=receiver.run, daemon=True).start()
-    threading.Thread(target=scheduler, daemon=True).start()
+    threading.Thread(target=scheduler, args=(STORE, ROOMS), daemon=True).start()
     port = int(os.getenv('IOT_WEB_PORT', '8080'))
     print(f'Dashboard http://127.0.0.1:{port}', flush=True)
     ThreadingHTTPServer(('127.0.0.1', port), Handler).serve_forever()
