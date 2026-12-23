@@ -81,8 +81,6 @@ td { overflow-wrap: anywhere; }
 #timetable ul, #predictions ul { list-style: none; padding: 0; margin: 0; }
 #timetable li, #predictions li { padding: 12px 0; border-top: 1px solid #d1d9e0; }
 li .buttons { margin-top: 8px; }
-#override-form { border-top: 1px solid #d1d9e0; padding-top: 12px; }
-#override-title { margin: 0; }
 #plan-message:empty { display: none; }
 .session-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0; }
 #room-detail { margin-top: 24px; }
@@ -96,3 +94,15 @@ li .buttons { margin-top: 8px; }
 .account-rooms { display: flex; flex-wrap: wrap; gap: 0.6rem 1.25rem; }
 .account-management .account-checkbox { display: inline-flex; align-items: center; gap: 0.45rem; }
 .account-checkbox input { width: auto; margin: 0; }
+
+#room-nav { display: flex; flex-wrap: wrap; border-bottom: 1px solid #d1d9e0; }
+#room-nav button { min-height: 44px; background: white; border: 0; border-bottom: 3px solid transparent; }
+#room-nav button[aria-pressed=true] { border-color: #0969da; color: #0550ae; font-weight: 600; }
+#room-nav button:hover { background: #f6f8fa; }
+#sim-controls summary { cursor: pointer; padding: 12px 0; }
+#fan-context { color: #59636e; }
+@media (max-width: 520px) {
+  #room-nav button { flex: 1 0 50%; }
+  button, input, select { min-height: 44px; }
+  form { grid-template-columns: minmax(0, 1fr); }
+}

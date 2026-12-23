@@ -1,8 +1,8 @@
-# Classroom environment monitoring and proactive ventilation
+# Classroom air quality monitoring and proactive ventilation using edge control and occupancy-aware scheduling
 
 **IT4735E · IoT and Applications · School of Information and Communication Technology, Hanoi University of Science and Technology**
 
-**Group 11 · Final project report · 20 December 2026**
+**Group 11 · Final project report · 24 December 2026**
 
 | Item | Value |
 |---|---|
@@ -19,29 +19,29 @@ The repository git history contains a single author, so the team roster below is
 placeholder that the group must fill in before submission. Contribution
 percentages, student IDs and peer-assessment results are likewise pending.
 
-| Member | Student ID | Role (architecture layer) | Main deliverables owned | Peer-assessment average |
-|---|---|---|---|---|
-| TO FILL | TO FILL | Device lead: hardware, wiring, firmware | BOM, pin table, firmware sources | TO FILL |
-| TO FILL | TO FILL | Backend lead: server, database, API | Schema, endpoint list, tests | TO FILL |
-| TO FILL | TO FILL | Interface lead: dashboard, UX | Screens, demo script | TO FILL |
-| TO FILL | TO FILL | Deployment and security lead | VPS install, security dossier | TO FILL |
+| Member  | Student ID | Role (architecture layer)               | Main deliverables owned          | Peer-assessment average |
+| ------- | ---------- | --------------------------------------- | -------------------------------- | ----------------------- |
+| TO FILL | TO FILL    | Device lead: hardware, wiring, firmware | BOM, pin table, firmware sources | TO FILL                 |
+| TO FILL | TO FILL    | Backend lead: server, database, API     | Schema, endpoint list, tests     | TO FILL                 |
+| TO FILL | TO FILL    | Interface lead: dashboard, UX           | Screens, demo script             | TO FILL                 |
+| TO FILL | TO FILL    | Deployment and security lead            | VPS install, security dossier    | TO FILL                 |
 
 ## Abstract
 
-Classrooms often hold more people than their ventilation was designed for. The
-air gets stuffy, CO₂ rises above 1,000 ppm, and the only control available is a
-manual switch that nobody moves until discomfort is already obvious. Group 11
-built a system that measures temperature, humidity, CO₂ and presence in a
-classroom, keeps the fan under local control that survives network loss, and
-pre-ventilates the room before a scheduled class arrives. The device is an
+Group 11 built a classroom monitor that measures temperature, humidity, CO₂
+and presence. The controller can start a fan before class and continue
+operating during a network outage. The hardware tests verified relay control.
+The reduction in entry CO₂ was evaluated in simulation and depends on outdoor
+air exchange. The device is an
 ESP32 with three sensors and a relay. It sends telemetry over MQTT every 5 s,
 executes hysteresis thresholds and a stored schedule in firmware, and buffers
 up to 1,024 samples in RAM during outages. A Python backend stores each room in
-its own SQLite database with 7-day retention, predicts occupancy from the
-timetable plus 28 days of history, computes fan windows, and syncs a revised
-schedule to the device over MQTT with revision numbers. A dashboard gives the
-building manager and lecturers live status, history charts, thresholds,
-timetable editing and account management. The system ran against a real VPS
+its own SQLite database. It retains raw telemetry for seven days and
+30-minute presence counts for 28 days. Timetable entries and recurring
+occupancy patterns determine the next 24 hours of fan windows. The backend
+sends each revised schedule to the device over MQTT. Lecturers can monitor and
+control assigned rooms. Managers also set thresholds, edit the timetable and
+manage lecturer accounts. The system ran against a real VPS
 over HTTPS/WSS. Final hardware benchmarks: 20/20 new samples displayed within
 10 s (median 2.232 s, max 2.262 s capture to screen), 10/10 fan commands
 acknowledged (median 1.448 s), and offline detection at 14.973 s from the last
@@ -105,14 +105,12 @@ they matter.
 
 ## 1.1 The problem
 
-The group started from a specific classroom, not from a component list. A room
-that seats up to 50 people can push the CO₂ concentration above 1,000 ppm
-within a class session if ventilation stays off. Above that level occupants
-report stuffiness, drowsiness and reduced concentration, and many Vietnamese
-classrooms have no fixed ventilation schedule at all. The person who opens a
-door or turns on a fan is usually the lecturer, and they do it after the room
-already feels bad, which means the room spends the first ten minutes of class
-in a state the occupants can feel but the facility team never sees.
+Can a classroom controller start ventilation before occupants arrive and keep
+working when the network fails? A threshold-only controller responds after
+a reading rises. A timetable provides advance notice, while the local
+controller can respond to unexpected occupancy and rising CO₂ even when the
+server is unavailable. The field trial must separately establish whether
+running the fan brings enough outdoor air into the room to lower CO₂.
 
 Three gaps make the problem measurable rather than anecdotal.
 
@@ -186,13 +184,13 @@ occupying the room continuously would push the steady state toward roughly
 6,700 ppm, and the simulated 2 h trace with a threshold-only policy peaked at
 2,827 ppm (recirculation scenario, seed 473501, class size 35) because
 occupancy is intermittent and the fan turns on above 1,000 ppm. The field
-profile recorded a P95 of 1,566 ppm over 60.35 h, lower than the model peak
-because the real room's occupancy was not a full class for the whole window
-(`evaluation/results/do-that-vps.json`). Pre-ventilation cannot fix every
+profile recorded a P95 of 1,566 ppm over 60.35 h, according to
+`evaluation/results/do-that-vps.json`. A field percentile and a simulated
+peak cannot establish a treatment effect. Pre-ventilation cannot fix every
 case, but it can lower the entry concentration when the modelled initial level
 is high. The simulated trials in Chapter 5 show median entry CO₂ reductions of
 53.6 ppm in the low-exchange scenario and 200.6 ppm in the high-exchange
-scenario, with fan runtime increasing by 6.8 to 15.0 minutes per 2 h session.
+scenario, with median fan runtime increasing by 6.8 to 9.8 minutes per 2 h session.
 The report treats these as a model result, not a field measurement.
 
 ## 1.6 Link to course concepts
@@ -232,22 +230,29 @@ full tables with verification methods appear in Appendix A.
 | FR6 | Buffer up to 1,024 samples in RAM during outages and replay them after reconnect | Must |
 | FR7 | Publish telemetry over MQTT QoS 1 with a unique `sample_id` per sample | Must |
 | FR8 | Apply a remote command only when it matches the device ID and is not expired | Must |
-| FR9 | Send an ACK (`applied` or `rejected`) for every command | Must |
+| FR9 | Send an ACK (`applied` or `rejected`) for each command processed with a valid ID and matching target | Must |
 | FR10 | Sync fan windows from the backend with a monotonic revision number, max 32 windows | Must |
-| FR11 | Predict occupancy for the next 24 h from the timetable and history | Must |
-| FR12 | Provide a dashboard with live status, history, control, thresholds, timetable and accounts | Must |
+| FR11 | Schedule pre-ventilation from the timetable for the next 24 h | Must |
+| FR11a | Fill gaps in the timetable with recurring occupancy patterns | Should |
+| FR12 | Provide live monitoring, fan control, history, thresholds and timetable access by role | Must |
+| FR12a | Allow managers to maintain lecturer accounts in the dashboard | Should |
 | FR13 | Limit manager actions to their buildings and lecturers to their assigned rooms | Must |
 | FR14 | Keep 7 days of history and delete older records | Must |
+
+Must denotes the minimum classroom workflow. Should denotes implemented
+extensions that the core demonstration can run without. Room authorisation
+applies in both cases.
 
 ## 2.3 Non-functional requirements
 
 | ID | Requirement | Target | Verified by |
 |---|---|---|---|
 | NFR1 | Display latency: new sample visible on the dashboard within 10 s | 10 s, 20 of 20 trials | `evaluation/results/benchmark-cuoi-ky.csv` (NFR1 rows) |
-| NFR2 | Command ACK within 5 s and device telemetry matches the requested state | 5 s, 10 of 10 trials | `evaluation/results/benchmark-cuoi-ky.csv` (NFR2 rows) |
-| NFR3 | Offline detection within 15 s of the last received sample | 15 s, tolerance from the 1 s polling loop | `evaluation/results/do-tre-offline-thiet-bi-that.json` |
+| NFR2a | Display the application ACK within 5 s | 5 s, 10 of 10 trials | `evaluation/results/benchmark-cuoi-ky.csv` (NFR2 rows) |
+| NFR2b | Confirm the requested fan state in fresh telemetry | 10 of 10 matches during the 12 s observation window after ACK | `evaluation/check_hardware_browser.mjs`, `do-tre-quat-muc-h.json` |
+| NFR3 | Offline detection within 15 s of the last received sample | 15 s to visible status | `evaluation/results/do-tre-offline-thiet-bi-that.json` |
 | NFR4 | Retention and query bounds | 7 days kept, max 600 points per query | `tests/test_receiver.py`, `evaluation/results/ket-qua-chay.json` |
-| NFR5 | Authorisation isolation | Lecturer cannot read or write another room | `tests/test_permissions_and_room_isolation` |
+| NFR5 | Authorisation isolation | Lecturer cannot read or write another room | [room-isolation HTTP test](../tests/test_project.py#L179) |
 
 The targets trace back to the course acceptance-criterion rule: an alert must
 reach the operator within a stated time, not "quickly". The team fixed 10 s,
@@ -261,7 +266,7 @@ hardware rather than argued about.
 | UC1 Monitor a room | Lecturer or manager | Sign in, choose room, see live values, connection status, alarm | Offline label appears if no sample in 15 s |
 | UC2 Override the fan | Lecturer | Switch to manual, click fan on/off, see command status pending then applied or rejected | Rejected commands show the reason (for example "Switch to manual mode first") |
 | UC3 Change thresholds | Manager | Open the threshold card, edit values, save; command synced to device | Invalid values rejected with 400 |
-| UC4 Schedule a class and its ventilation | Manager | Add or edit a timetable entry, see predicted windows and lead time | Overrides can cancel, customise or restore one occurrence |
+| UC4 Schedule a class and its ventilation | Manager | Add or edit a timetable entry, see predicted windows and lead time | Manager can restore an existing exception |
 | UC5 Manage lecturer accounts | Manager | Create, edit, disable lecturers, assign rooms | Password change or room change revokes open sessions |
 | UC6 Recover from an outage | System | Device buffers, replays after reconnect, receiver stores replayed samples at capture time | Replay never replaces live state |
 
@@ -359,6 +364,15 @@ sender that the broker received the message, so the device also treats the
 ESP-IDF `MQTT_EVENT_PUBLISHED` as the broker-level confirmation and keeps a
 retry timer for cases where the broker ACK is lost.
 
+Lab 9 demonstrated ThingsBoard provisioning, telemetry and LED control.
+For this submission we recommend keeping the existing backend. A platform
+migration would require retesting room permissions, command outcomes,
+delayed samples and schedule revisions. The team accepts responsibility
+for operating these services and can revisit the choice if onboarding
+devices across buildings becomes a major workload. The companion
+[assignment and backend guide](Assignments_and_IoT_Backend.md) links all
+nine labs to the implementation and explains this trade-off.
+
 ## 3.4 Edge versus cloud split
 
 The design puts decision-making at the edge for the same reasons Chapter 3.4
@@ -379,7 +393,11 @@ than the ESP32 can hold. The split is explicit:
 
 Storage is one SQLite file per room (`room.sqlite` for `room01`, `room-<id>.sqlite`
 for any other room) plus `accounts.sqlite` for sessions and lecturer accounts.
-The full schema and the index-to-query mapping are in Appendix E. The two
+The seven-day limit applies to raw readings. A separate `presence` table
+retains counts of total and occupied samples per source and half-hour slot
+for 28 days. The planner can therefore compare the same weekday across weeks
+without retaining a month of raw sensor readings. Both cleanup routines run
+on writes. The full schema and the index-to-query mapping are in Appendix E. The two
 decisions that dominate the design are these:
 
 - Time is stored as Unix seconds in UTC, and the receiver derives an
@@ -497,11 +515,14 @@ loopback.
   removing rows older than 7 days. The unique index
   `readings(source, sample_id)` rejects duplicates. The `latest` query picks
   the newest live (non-buffered) sample.
-- Planning: builds 30-minute slots from the timetable plus 28 days of
-  presence ratios, at least 12 samples per slot and at least 2 days of data,
-  with a ratio at or above 65 percent. Lead time is 5, 10 or 15 minutes
-  depending on the current threshold distance. Overrides are stored per
-  source with an expiry.
+- Planning uses a rule-based heuristic. Timetable entries take precedence.
+  For each uncovered half-hour, the planner compares the same weekday and
+  local time over the previous 28 days. Each qualifying day contributes its
+  occupied fraction from at least 12 samples. The mean must reach 65 percent
+  across at least two qualifying days. The displayed percentage is a historical
+  rate, not a calibrated probability. Until enough observations exist, only
+  timetable entries generate windows. Local threshold control remains active
+  in automatic mode. Lead times are 5, 10 or 15 minutes.
 - Scheduler: every 2 s per room, computes windows, merges overlapping
   intervals, and sends a schedule command with a revision larger than what
   the device reported. It skips the send when the device already reported the
@@ -517,21 +538,19 @@ loopback.
 ## 4.3 Dashboard
 
 Source: `web/index.html`, `web/app.js`, `web/style.css`. Pure HTML, CSS and
-JavaScript, in Vietnamese. The dashboard is the only UI the users see and
-every feature is reachable without a developer.
+JavaScript, in Vietnamese. The dashboard groups the room workflow into four views.
 
-- Sign-in form, session bar with logout.
-- Overview of the building with per-room online status, filter by building,
-  alert state, offline or fan running.
-- Room detail with live metrics, presence, alarm state, fan control (auto or
-  manual, on or off), and simulator scenario buttons when the room is a
-  simulated device.
-- Threshold card with the four control thresholds and the three alarm limits.
-- Timetable editor, prediction list with lead times, and per-event override
-  controls (cancel, custom window, restore).
-- Charts with 1, 6, 24 hour and 7 day ranges, zoom and pan, keyboard support.
-- Recent commands table showing who sent what and whether it was applied.
-- Lecturer account management for managers.
+- **Overview** shows readings, presence, alerts, fan controls and command
+  results. The interface shows manual priority or observed threshold crossings.
+  When the relay is on below both start thresholds, the device may be following
+  a saved schedule or holding its previous state through hysteresis. Telemetry
+  does not identify which rule is active. Offline readings show no live reason.
+- **History** loads charts on demand with 1, 6, 24 and 168 hour ranges.
+- **Schedule** shows predicted windows and lets managers edit classes and
+  restore existing exceptions. Custom windows and cancellation remain available
+  through the manager API for compatibility.
+- **Settings** groups thresholds, account management and a collapsed test
+  section for simulated rooms. Only managers have access.
 
 ## 4.4 Deployment artifacts
 
@@ -707,6 +726,12 @@ and a Firefox browser, measured with `evaluation/check_hardware_browser.mjs`.
 The raw rows are in `evaluation/results/benchmark-cuoi-ky.csv` and the source
 JSON files cited per requirement.
 
+The browser test used the following measurement rules:
+
+- **Display latency.** Firefox watched the dashboard update and checked that the visible temperature matched the new sample. A trial series required 20 consecutive sequence numbers from one boot, valid capture and receipt timestamps, and a reported sample age of at most 1.5 s. For each sample the test subtracted the ESP32 capture time from the browser update time, corrected for clock offset. To estimate that offset it made five state requests and used the server time minus the browser midpoint for the request with the shortest round trip.
+- **Fan command latency.** The test recorded the original mode and fan state, selected manual mode, and sent ten alternating fan commands. It timed each dashboard click until the application ACK appeared, then checked for a new sample ID reporting the requested fan state. The 5 s threshold applies to the click-to-ACK interval. The script checked telemetry separately and restored the original operating mode.
+- **Offline detection.** Firefox observed one transition to offline and the subsequent return to online. The test subtracted the VPS receipt time of the last sample from the clock-corrected time when the offline label appeared. Recovery was timed between the two visible status changes.
+
 ### NFR1: display latency (20 trials)
 
 | Metric | Result |
@@ -734,9 +759,12 @@ visualises the same rows.
 
 Source: `evaluation/results/do-tre-quat-muc-h.json` (started
 2026-12-16T16:03:03Z) and the NFR2 rows of
-`evaluation/results/benchmark-cuoi-ky.csv`. An earlier run
-(`do-tre-quat-thiet-bi-that.json`, started 2026-12-16T14:01:28Z) recorded a
-max of 1.877 s, so the two runs bracket the expected latency.
+`evaluation/results/benchmark-cuoi-ky.csv`. The five-second deadline ends when the dashboard displays the ACK.
+All ten commands also produced matching fresh telemetry. Adding `seconds`
+and `ack_to_telemetry_observed_s` per trial gives an approximate click-to-
+confirmation time. Eight trials finished within five seconds. Trials 2 and 10
+took 5.522 and 5.526 s. These are observations of the device-reported state,
+not independent measurements of fan rotation or airflow.
 
 ### NFR3: offline detection
 
@@ -745,10 +773,13 @@ max of 1.877 s, so the two runs bracket the expected latency.
 | Time from last received sample to offline shown | 14.973 s |
 | Time from offline shown to online again | 20.039 s |
 
-Source: `evaluation/results/do-tre-offline-thiet-bi-that.json`. The 15 s
-target is met with a margin of 27 ms. The local simulated demo recorded
-15.5294 s (`do-tre-demo-local.json`), slightly above 15 s because the
-dashboard polls every 1 s and the reported `last_received` is server time.
+Source: `evaluation/results/do-tre-offline-thiet-bi-that.json`. The single hardware transition was 27 ms inside the original target.
+The local simulation exceeded it at 15.5294 s (`do-tre-demo-local.json`).
+The backend uses a 15 s freshness threshold. The dashboard polls once per
+second and sets a local expiry timer from server timestamps. Browser scheduling
+and clock differences can affect the displayed transition. For a future test,
+record backend expiry and browser display separately, with a proposed 16 s
+display budget. The original benchmark retains its 15 s criterion.
 
 ## 5.4 Field data profile
 
@@ -782,6 +813,10 @@ until the clock is ready.
 
 The chart `evaluation/results/do-that-theo-gio.png` shows the hourly field
 profile.
+
+A separate read-only check on 21 December found 45 h 12 min 55 s of live
+receipts from one ESP32 boot. Appendix I.2 gives the selection rule, query
+and result for this later window.
 
 ## 5.5 Simulation comparison
 
@@ -849,33 +884,27 @@ compared threshold-only control with threshold plus pre-ventilation across
 
 Source: `evaluation/results/ket-qua-thong-gio.csv` and
 `mo-phong-thong-gio.csv.gz`. The comparison chart is
-`evaluation/results/mo-phong-so-sanh.png`. Three honest readings:
-
-- Proactive ventilation helps when the room actually exchanges air. In a
-  sealed room (recirculation) it changes nothing, which is correct physics.
-- The benefit grows with the exchange rate, and the median entry reduction
-  reaches 200.6 ppm in the high-exchange case.
-- The cost is measurable: 8 to 15 minutes of extra fan time per 2 h session,
-  of which 7 to 15 minutes run with the room empty. This is the trade-off the
-  manager must accept and it is why the timetable override exists.
+`evaluation/results/mo-phong-so-sanh.png`. The 120 runs form 60 matched pairs. When switching the fan on did
+not increase outdoor air exchange, neither policy improved entry CO₂ relative
+to the other. In the three outdoor-air scenarios the median additional fan
+runtime ranged from 6.8 to 9.8 minutes. These results quantify a modelled
+trade-off. A room trial needs measured airflow and comparable occupancy.
 
 ## 5.6 Adverse scenarios
 
-The team tested four adverse scenarios. Two were exercised on hardware and
-two were modelled, and the report labels each one.
-
-| Scenario | Type | Result |
+| Scenario | Evidence type | Result or remaining check |
 |---|---|---|
-| Network loss mid-run, 10 minutes | Modelled (`data_origin: synthetic`) | 120 samples queued, 120 replayed; thresholds and schedule stayed active (`evaluation/results/kich-ban-offline-10-phut.csv`) |
-| Broker outage on hardware, 27 s | Measured | Device buffered and replayed 4 samples after reconnect; the same behaviour underpins the longer model case (`evaluation/render_report.py`, NFR5 evidence note) |
-| Malformed data | Tested in unit tests | Receiver rejects invalid ranges, wrong topic/device/source, oversized payload, retained frames, stale frames |
-| Load spike, 7 days at 5 s | Modelled on SQLite | 120,960 records, batch insert 0.764 s, history queries around 295 ms |
+| Network loss for 10 minutes | Synthetic model | 120 samples queued and replayed in `kich-ban-offline-10-phut.csv` |
+| Broker outage for 27 s | Hardware test recorded in the project log | Four samples replayed after reconnect. See Appendix H and the historical NFR5 note in `evaluation/render_report.py`. NFR5 in this report refers to room isolation. |
+| Malformed messages | Receiver tests | Run `python3 -m unittest discover -s tests -p test_receiver.py` to check validation and subsequent processing. |
+| Seven-day database workload | SQLite benchmark with synthetic rows | 120,960 records, batch insert 0.764 s, median history query 294.68 ms. This measures database capacity. |
 
-The 27 s broker outage replay is recorded in the evaluation script's NFR5
-evidence note (`evaluation/render_report.py`, dated 13 December) and in the
-retired results report in git history. It is the basis for the 10-minute
-model. The team could not hold a 10-minute real outage during the exam
-window, which is stated rather than hidden.
+Two system tests remain open. During a backend restart, record local fan
+state, missed samples and recovery time, then compare the restored schedule
+revision with the device. For a traffic spike, increase the simulated publish
+rate in steps and record offered load, delivered samples, duplicates and
+display latency at each step. The broker outage and database batch insert
+do not establish the results of these tests.
 
 ## 5.7 Circuit and lab verification
 
@@ -935,14 +964,16 @@ A short list of the most instructive faults, with the full log in Appendix H.
 | Measure temperature, humidity, CO₂, presence every 5 s | 5 s cycle, errors reported as `co2_status` | Met | `do-that-vps.json` field profile, `co2_statuses` |
 | Local control survives network loss | Thresholds and schedule execute offline | Met (model and short hardware outage) | `kich-ban-offline-10-phut.csv`, 27 s broker replay |
 | Remote control safe | ID, target, 5 s expiry, ACK | Met | `telemetry.h`, `receiver.py`, NFR2 results |
-| History bounded | 7 days, 600 points | Met | `storage.py`, `test_reopens_legacy_database_and_limits_history_points` |
+| NFR4 History bounded | 7 days, 600 points | Met | `storage.py`, `test_reopens_legacy_database_and_limits_history_points` |
 | Prediction | 24 h, timetable plus history | Met on synthetic data, not field-validated | `du-doan-hien-dien-kiem-tra.csv` |
 | Pre-ventilation | 5/10/15 min lead | Met on synthetic data | `ket-qua-thong-gio.csv` |
 | NFR1 display latency | 10 s | Met (20/20) | `benchmark-cuoi-ky.csv` |
-| NFR2 command ACK | 5 s | Met (10/10) | `benchmark-cuoi-ky.csv` |
-| NFR3 offline detection | 15 s | Met on hardware (14.973 s) | `do-tre-offline-thiet-bi-that.json` |
+| NFR2a command ACK | 5 s | Met (10/10) | `benchmark-cuoi-ky.csv` |
+| NFR2b fresh fan state | Match within the observation window | Met (10/10) | `do-tre-quat-muc-h.json` |
+| NFR5 room isolation | Deny unassigned rooms | Passed HTTP test | `test_permissions_and_room_isolation` |
+| NFR3 offline detection | 15 s | Hardware 14.973 s (one transition), simulator 15.5294 s (miss) | `do-tre-offline-thiet-bi-that.json` |
 | Public deployment | HTTPS, WSS, authenticated broker | Met | `deploy/ubuntu/`, README runbook |
-| 7-day trial | Continuous live run | Not met | Only 60.35 h live data with gaps |
+| 7-day trial | Continuous live run | Not met | 45 h 12 min 55 s of continuous live delivery verified on 21 December (Appendix I.2) |
 
 ## 6.2 Strengths
 
@@ -958,14 +989,13 @@ A short list of the most instructive faults, with the full log in Appendix H.
 
 ## 6.3 Limitations
 
-These are limitations the team knows about and documents rather than hides.
-
 | Limitation | Impact | Mitigation available |
 |---|---|---|
+| Outdoor air exchange unmeasured | Fan actuation alone cannot establish a CO₂ reduction | Measure outdoor airflow and compare matched classes |
 | No signed OTA or rollback | A bad firmware flash requires physical access | Document manual flashing; add signing in future work |
 | No mutual TLS on the device hop | Device identity rests on username and password | Add client certificates |
 | Single VPS, single backend process | No failover | Document restart recovery; HA is future work |
-| 7-day continuous live trial not completed | Reliability claims rest on 60.35 h plus models | Run the full 7-day trial |
+| 7-day continuous live trial not completed | Field evidence includes a 60.35 h profile with gaps and a separate 45 h continuous delivery interval | Run the full 7-day trial |
 | No ground-truth presence labels | Presence accuracy is synthetic only | Label a recorded session manually |
 | No sensor calibration reference | Absolute CO₂ values are approximate | Cross-check with a reference meter |
 | Admin action audit logging incomplete | Manager actions are not logged in an immutable store | Add an audit table |
@@ -1223,22 +1253,25 @@ the summary; this appendix is the acceptance reference.
 | FR6 | Buffer up to 1,024 samples and replay | Force a network outage, reconnect, verify the receiver stores replayed samples at capture time | `tests/test_receiver.py::test_replay_uses_capture_time_without_replacing_live_state` |
 | FR7 | Publish telemetry QoS 1 with unique `sample_id` | Subscribe to the topic, capture two boots, confirm no duplicate `sample_id` | `do-that-vps.json` (`modern_sequence_received`) |
 | FR8 | Apply a command only for the correct target and unexpired | Send a command with a wrong `target` or `expires_at` in the past; expect rejection | `telemetry.h::apply`, `tests/test_receiver.py::test_ack_updates_only_matching_command_once` |
-| FR9 | Send an ACK for every command | Send each command type and observe an ACK | `benchmark-cuoi-ky.csv` NFR2 rows |
+| FR9 | Acknowledge processed commands with a valid ID and matching target | Compare the returned ID and application status with the request | `telemetry.h::pollCommand`, fan trials in `benchmark-cuoi-ky.csv` |
 | FR10 | Sync fan windows with a monotonic revision, max 32 windows | Edit a timetable, observe a schedule command with a higher revision; add 33 windows and confirm the limit | `tests/test_project.py::test_schedule_edit_execute_cancel_restore_and_delete` |
-| FR11 | Predict occupancy for the next 24 h | POST a timetable entry and GET `/api/plan`; confirm the window appears | `tests/test_project.py::test_prediction_and_hysteresis_with_independent_input` |
-| FR12 | Dashboard with live status, history, control, thresholds, timetable, accounts | Manual UI walkthrough (Appendix G) | `web/index.html`, demo script |
+| FR11 | Plan from classes in the next 24 h | POST a timetable entry and GET `/api/plan`; confirm the window appears | `tests/test_project.py::test_prediction_and_hysteresis_with_independent_input` |
+| FR11a | Use history in uncovered slots | Compare predicted slots with synthetic labels | `evaluation/results/du-doan-hien-dien-kiem-tra.csv` |
+| FR12 | Dashboard monitoring, control, history, thresholds and timetable | Run the simulator browser test and Appendix G walkthrough | `evaluation/check_dashboard.py` |
+| FR12a | Manage lecturer accounts | Verify manager operations and session revocation | `tests/test_project.py::test_managed_account_http` |
 | FR13 | Manager per building, lecturer per room | Try to access another room as a lecturer; expect 403 | `tests/test_project.py::test_permissions_and_room_isolation` |
 | FR14 | Keep 7 days and delete older | Insert synthetic 7-day data, query, confirm the count and the deletion | `tests/test_receiver.py::test_reopens_legacy_database_and_limits_history_points`, `ket-qua-chay.json` storage block |
 
 ## A.2 Non-functional requirements
 
-| ID | Requirement | Target | Verification method | Evidence |
-|---|---|---|---|---|
-| NFR1 | New sample visible on the dashboard within 10 s | 10 s, 20/20 | Browser automation measures capture to DOM | `benchmark-cuoi-ky.csv` NFR1: 20/20, max 2.262 s |
-| NFR2 | Command ACK within 5 s and telemetry matches | 5 s, 10/10 | Browser automation measures click to label | `benchmark-cuoi-ky.csv` NFR2: 10/10, max 2.396 s |
-| NFR3 | Offline detection within 15 s | 15 s | Browser automation measures last received to offline shown | `do-tre-offline-thiet-bi-that.json`: 14.973 s |
-| NFR4 | Retention 7 days, history max 600 points | 7 days, 600 | Storage tests and synthetic 7-day load | `tests/test_receiver.py`, `ket-qua-chay.json` |
-| NFR5 | Authorisation isolation between rooms | No cross-room access | HTTP tests attempt cross-room operations | `tests/test_permissions_and_room_isolation` |
+| ID | Requirement | Target | Verification method | Evidence | Code references |
+|---|---|---|---|---|---|
+| NFR1 | New sample visible on the dashboard within 10 s | 10 s, 20/20 | Browser automation measures capture to DOM | `benchmark-cuoi-ky.csv` NFR1: 20/20, max 2.262 s | [Dashboard rendering](../web/app.js#L113), [display test](../evaluation/check_hardware_browser.mjs#L106) |
+| NFR2a | Display command ACK within 5 s | 5 s, 10/10 | Browser automation measures click to label | `benchmark-cuoi-ky.csv` NFR2: 10/10, max 2.396 s | [Firmware ACK](../firmware/sensor_console/telemetry.h#L257), [backend ACK update](../backend/storage.py#L78), [command test](../evaluation/check_hardware_browser.mjs#L221) |
+| NFR2b | Verify fresh telemetry after ACK | 10/10 matches | Observe a changed sample ID and requested fan value for up to 12 s | `do-tre-quat-muc-h.json` | `evaluation/check_hardware_browser.mjs` |
+| NFR3 | Offline detection within 15 s | 15 s | Browser automation measures last received to offline shown | `do-tre-offline-thiet-bi-that.json`: 14.973 s | [Online check](../backend/storage.py#L30), [dashboard refresh timer](../web/app.js#L216), [offline test](../evaluation/check_hardware_browser.mjs#L166) |
+| NFR4 | Retention 7 days, history max 600 points | 7 days, 600 | Storage tests and synthetic 7-day load | `tests/test_receiver.py`, `ket-qua-chay.json` | [Retention deletion](../backend/storage.py#L74), [history sampling](../backend/storage.py#L111), [history test](../tests/test_receiver.py#L111) |
+| NFR5 | Authorisation isolation between rooms | No cross-room access | HTTP tests attempt cross-room operations | [room-isolation HTTP test](../tests/test_project.py#L179) | [Room selection](../backend/server.py#L73), [command access check](../backend/server.py#L191) |
 
 ## A.3 Use cases (full)
 
@@ -1247,7 +1280,7 @@ the summary; this appendix is the acceptance reference.
 | UC1 Monitor a room | User signed in, room assigned | Open the room, see live metrics, online status, alarm state | None | Offline label after 15 s without samples |
 | UC2 Override the fan | Room online and in firmware mode | Switch to manual, click fan on/off, see pending then applied | Fan state matches | Command rejected if not in manual mode |
 | UC3 Change thresholds | Manager role | Open threshold card, edit, save | Command queued, device applies | Invalid values return 400 |
-| UC4 Schedule a class | Manager role | Add timetable entry, see prediction and lead time | Windows synced | Overrides cancel, customise or restore |
+| UC4 Schedule a class | Manager role | Add timetable entry, see prediction and lead time | Windows synced | Restore an existing exception |
 | UC5 Manage lecturer accounts | Manager role | Create, edit, disable, assign rooms | Account updated, sessions revoked | Password shorter than 12 characters rejected |
 | UC6 Recover from an outage | Device buffering | Reconnect, replay buffered samples | History stays aligned to capture time | Samples older than 7 days are dropped |
 
@@ -1506,22 +1539,43 @@ permission checks), so the endpoint behaviour is covered by code.
 
 # Appendix G: Interface screenshots and demo script
 
-## G.1 Screens to capture
+## G.1 Local simulator screenshots
 
-The repository contains no screenshots. Capture the following before
-submission and embed the images in this section with captions.
+The browser test `evaluation/check_dashboard.py` captured these views on
+24 December 2026 using a temporary database. All readings, commands and
+class entries here are simulated. No hardware timings come from these images.
 
-| Screen | What it shows | Caption suggestion |
-|---|---|---|
-| Sign-in | Login form | "Sign-in form, Vietnamese UI" |
-| Building overview | Room table with online status and filters | "Overview of Tòa A with two rooms" |
-| Room detail, live | Metrics, presence, alarm, fan state, device status | "Phòng 101 live view" |
-| Fan control | Auto and manual buttons, command status | "Manual fan control with ACK status" |
-| Threshold card | Four thresholds and three alarm limits | "Threshold editing" |
-| Timetable and plan | Timetable editor, predictions, lead times, overrides | "Timetable and predicted ventilation windows" |
-| Charts | 1, 6, 24 hour and 7 day ranges with zoom | "Seven-day history with 600-point cap" |
-| Account management | Lecturer list and form | "Lecturer account management for managers" |
-| Recent commands | Table of commands with result | "Recent commands with applied or rejected status" |
+![Sign-in form](screens/login.png)
+
+Figure G.1. Sign-in form.
+
+![Manager overview of two simulated rooms](screens/rooms.png)
+
+Figure G.2. Manager overview of two simulated rooms.
+
+![Automatic control and current measurements](screens/live.png)
+
+Figure G.3. Automatic control and current measurements.
+
+![Manual control and recent command results](screens/manual.png)
+
+Figure G.4. Manual control and recent command results.
+
+![Short simulator history with chart controls](screens/history.png)
+
+Figure G.5. Short simulator history with chart controls.
+
+![Class timetable and proposed fan window](screens/schedule.png)
+
+Figure G.6. Class timetable and proposed fan window.
+
+![Manager settings for control and alarms](screens/thresholds.png)
+
+Figure G.7. Manager settings for control and alarms.
+
+![Lecturer administration in the demo building](screens/accounts.png)
+
+Figure G.8. Lecturer administration in the demo building.
 
 ## G.2 Demo script
 
@@ -1530,29 +1584,27 @@ The demo runs locally in about five minutes and works without the VPS.
 ```sh
 python3 run.py
 # open http://127.0.0.1:8080
-# sign in as quanly / quanly-demo (demo credentials from README)
+# use the local manager account listed in README.md
 ```
 
 Demo flow:
 
 1. Show the building overview with `room01` and `room02` online.
 2. Open Phòng 101, show live metrics and the connection status.
-3. Send a `high` scenario command. Show the fan turning on from the
-   threshold rule.
-4. Send a `normal` scenario command. Show the fan turning off.
-5. Switch to manual mode and toggle the fan. Show the command status change
-   to applied.
-6. Change the CO₂ on threshold to 700 ppm and save. Show the config sync in
-   the telemetry payload.
-7. Add a timetable entry 5 minutes in the future. Show the prediction window
-   and the lead time.
-8. Open the charts and switch to 1 hour, 6 hours and 7 days.
-9. Show the recent commands table with the applied statuses.
-10. Sign in as `giangvien` and show that only Phòng 101 is visible.
-11. Try a config command as the lecturer. Show the 403.
+3. In **Cài đặt**, expand **Kịch bản thử nghiệm** and choose **Vượt ngưỡng**.
+   Return to **Tổng quan** and observe the fan and threshold explanation.
+4. Repeat with **Bình thường**. Check that no scheduled window is active.
+5. Choose **Thủ công**, toggle the fan and compare the ACK with fresh
+   telemetry. Return to **Tự động**.
+6. In **Lịch học và quạt**, add a class starting in five minutes and inspect
+   the fan window and sync status. Delete the demo class afterwards.
+7. Open **Lịch sử** and compare the available chart ranges.
+8. Sign in as the demo lecturer. Check the assigned room and confirm that
+   settings and timetable editing are unavailable. The HTTP permission tests
+   verify server enforcement separately.
 
-Fallback demo: if the ESP32 is not available, the simulator covers every
-feature. If the VPS is not available, `run.py` covers everything locally.
+Use the local simulator if the VPS or board is unavailable. Describe the
+readings as synthetic and use the recorded hardware results for timing.
 
 Backup video: record the above flow once as a screen recording with voice
 over and store it outside this repository.
@@ -1626,9 +1678,9 @@ from the evidence files.
 |---|---|
 | Symptom | Offline label appears at 15.53 s in the local simulator, slightly above the 15 s target |
 | When | Local demo timing measurement (`do-tre-demo-local.json`) |
-| Diagnosis | The dashboard polls `/api/state` every 1 s, so the display can lag up to one poll interval behind the server decision. |
-| Fix | Not applied. The hardware benchmark met the target at 14.973 s. A sub-second poll would burn requests for no benefit. |
-| Lesson | A target that depends on a polling loop inherits the polling interval. Choose the loop rate to match the target. |
+| Diagnosis | The current dashboard polls every second and schedules a local timer. The timing record alone cannot isolate the source of the delay. |
+| Fix | Open. Repeat transitions while logging backend expiry and browser timer execution separately. |
+| Lesson | Measure the backend decision and the visible transition independently. |
 | Course concept | Chapter 3.2 polling versus event-driven design. |
 
 ## H.7 Missing sequence samples and capture gaps
@@ -1686,10 +1738,10 @@ incomplete trial as finished.
 
 | Course requirement | Status | Evidence |
 |---|---|---|
-| Seven-day continuous run, no intervention unless something fails | Not completed | Longest measured live window: 60.35 h (see I.2) with gaps |
+| Seven-day continuous run, no intervention unless something fails | Not completed | The 21 December check verified 45 h 12 min 55 s of continuous live delivery (I.2) |
 | Operations log with four entries per day | Partially maintained | Capture and command statistics in `do-that-vps.json`; no per-day narrative log |
 | Delivery rate | Computable for the measured window | See I.2 |
-| Longest continuous run without intervention | Computable for the measured window | See I.2 |
+| Longest continuous run without intervention | Unverified | Receipt timestamps establish delivery continuity. An operator log is needed to establish interventions. |
 | Manual interventions | Not tracked formally | See I.4 |
 
 ## I.2 Measured field window (60.35 h)
@@ -1713,17 +1765,46 @@ Source: `evaluation/results/do-that-vps.json`, `data_origin: measured`.
 
 Interpretation:
 
-- The delivery rate for this window, measured as received sequence numbers
-  divided by expected sequence numbers, is 95.13 percent. The receiver's
-  `sample_id` deduplication means the stored row count matches the received
-  count rather than the published count.
+- For samples with a valid boot/sequence ID and an integer sample age, the profiler counts distinct sequence numbers per boot. Its denominator is the sum of each boot's observed sequence range (last minus first plus one). It reports 33,476 / 35,189, or 95.13 percent. Loss before the first or after the last observed sequence of a boot is outside this estimate. [ID and age filter](../evaluation/profile_measurements.py#L62), [numerator and denominator](../evaluation/profile_measurements.py#L108).
 - The 1,467 live receipt gaps over 15 s do not all mean data loss: many are
   explained by the 10,651 backfilled samples that arrived later at their
   capture time.
-- The 7 boots are Wi-Fi or power interruptions, not application restarts.
-  The buffer and replay path handled them.
+- The field profile contains seven distinct boot IDs. Identifying the cause of a reset requires a device or operator log.
 - This is not a seven-day trial. It is 60.35 h spread over 2.5 days with
   gaps, and it included deliberate test commands.
+
+### Follow-up test for at least 24 hours of continuous hardware delivery
+
+On 21 December 2026 at 08:18:28 Vietnam time (UTC+7), the team checked the
+retained `room01` database on the VPS using read-only access. The test asked
+whether live samples arrived for at least 24 hours from a single ESP32 boot,
+with at most 15 s between receipts. This gap limit corresponds to three
+nominal 5 s sampling periods.
+
+1. Select readings for `esp32-room01-01` with payload source `hardware` and `observed IS NULL`. The latter excludes buffered samples replayed after reconnection. Use the VPS receipt clock throughout.
+2. Sort by receipt time and split the series wherever adjacent receipts are more than 15 s apart. For each interval subtract the first receipt time from the last. Select the longest interval in the retained data.
+3. Count its rows, validate each `sample_id` against the firmware format of eight hexadecimal boot digits, a hyphen and eight hexadecimal sequence digits, and count distinct boot prefixes. Verify that every row has a valid ID, exactly one boot prefix appears, and the interval lasts at least 86,400 s.
+
+The ESP32 generates the boot prefix at startup and publishes it with each sample's sequence number. The receiver assigns an observation timestamp to buffered or sufficiently delayed telemetry. The trial query selects rows with a null observation timestamp, splits on receipt gaps and counts boot prefixes in the longest interval. [Firmware startup](../firmware/sensor_console/telemetry.h#L133), [sample format](../firmware/sensor_console/telemetry.h#L298), [receiver timing rule](../backend/receiver.py#L49), [trial query](../evaluation/live_receipt_run.sql#L2).
+
+| First live receipt (UTC+7) | Last live receipt (UTC+7) | Duration | Live rows with valid IDs | Boot IDs | Largest internal gap |
+|---|---|---|---|---|---|
+| 19 Dec 2026 10:56:42 | 21 Dec 2026 08:09:37 | 45 h 12 min 55 s | 32,556 of 32,556 | 1 | 7.250 s |
+
+The interval meets the 24-hour delivery criterion. The 15 s allowance can
+include a missed sampling period. Establishing operator interventions requires
+a timestamped operations log.
+
+To repeat the calculation from the repository root with a consistent room
+database snapshot and the SQLite CLI, run:
+
+```sh
+sqlite3 -readonly -header -column /path/to/room.sqlite < evaluation/live_receipt_run.sql
+```
+
+The query reports UTC. The rolling seven-day retention policy changes the
+available rows over time. The [recorded aggregate](../evaluation/results/live-receipt-run-20261221.json)
+preserves the figures from the December check.
 
 ## I.3 Modelled 7-day storage load
 
@@ -1748,11 +1829,16 @@ days.
 
 ## I.4 Manual interventions
 
-The team did not keep a formal intervention log. Interventions during the
-measured window included: reflashing firmware to fix the presence pin and
-relay polarity (H.4 and H.5), and running the benchmark scripts. These
-appear in the fault log, not in a daily operations log. A future trial
-should log every intervention with its timestamp.
+The manual intervention count is the number of times a person acts to restore or maintain service during the trial. For the 45-hour interval the count is **unknown**. The following code explains which events leave evidence.
+
+| Event | How to count it | Code evidence |
+|---|---|---|
+| Wi-Fi reconnects and the ESP32 resumes publishing queued samples | Zero manual interventions when recovery is automatic | [Wi-Fi auto-reconnect](../firmware/sensor_console/telemetry.h#L143), [MQTT retry and replay](../firmware/sensor_console/telemetry.h#L326) |
+| systemd restarts a failed backend or broker | Zero when systemd performs the restart automatically | [Backend restart policy](../deploy/ubuntu/iot-g11.service#L27), [broker restart policy](../deploy/ubuntu/iot-g11-mqtt.service#L11) |
+| A person issues a dashboard command | Count it only if the operator records that it was a recovery action. Routine fan changes and scheduled tests serve other purposes. | [HTTP handler passes the account name](../backend/server.py#L257), [command record stores the actor and creation time](../backend/commands.py#L11) |
+| A person power-cycles or reflashes the ESP32 to recover service | Count one documented recovery action. A new boot ID alone gives neither the cause nor the actor. | [Boot ID generation](../firmware/sensor_console/telemetry.h#L134), [telemetry record](../firmware/sensor_console/telemetry.h#L298) |
+
+The project has no dedicated intervention counter. To measure it during the seven-day trial, record the timestamp, operator, action and reason for each recovery in the operations log. Count the documented actions within the trial window.
 
 ## I.5 What a complete trial would need
 
@@ -1852,7 +1938,7 @@ only documentation and code that reads configuration.
   session cookie.
 - A lecturer can only access rooms in their assigned list; a manager only
   rooms in their buildings. The server re-checks access on every request.
-- The test `tests/test_permissions_and_room_isolation` exercises 401 for
+- The test [room-isolation HTTP test](../tests/test_project.py#L179) exercises 401 for
   anonymous requests and 403 for cross-room access, including `config`
   (manager only) and timetable edits.
 
@@ -1980,8 +2066,7 @@ git clone <repository-url> iot-g11 && cd iot-g11
 python3 run.py
 ```
 
-Open `http://127.0.0.1:8080`. Sign in as `quanly` / `quanly-demo` (manager)
-or `giangvien` / `giangvien-demo` (lecturer). Two simulated rooms run by
+Open `http://127.0.0.1:8080`. Use the local demo accounts listed in the root README. Two simulated rooms run by
 default. Ports: HTTP 8080, MQTT 18883. Optional flags:
 `--web-port`, `--mqtt-port`, `--no-simulator`, `--site-config`,
 `--broker-config`, `--esp32-lan <LAN-IP>`.
@@ -2055,9 +2140,9 @@ The operator does not need to write code. Daily and weekly tasks:
 | Task | How | Frequency |
 |---|---|---|
 | Check the dashboard | Open the browser, sign in, look at the overview | Daily |
-| Change a threshold | Open the room, edit the threshold card, save | As needed |
-| Edit the timetable | Open the room, edit the timetable, save | As needed |
-| Manage lecturer accounts | Open account management, create or disable | As needed |
+| Change a threshold | Open Cài đặt, edit the threshold card, save | As needed |
+| Edit the timetable | Open Lịch học và quạt, edit the class, save | As needed |
+| Manage lecturer accounts | Open Cài đặt and expand Tài khoản giảng viên | As needed |
 | Restart the backend after a config change | `sudo systemctl restart iot-g11` | After editing `site.json` |
 | Check logs | `journalctl -u iot-g11 -f`, `journalctl -u iot-g11-mqtt -f` | When something looks wrong |
 | Back up the data | `sqlite3 /var/lib/iot-g11/room.sqlite ".backup /path/backup.sqlite"` (repeat for each room and accounts) | Weekly |

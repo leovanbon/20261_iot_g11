@@ -96,6 +96,20 @@ async function command(type, value) {
   }
 }
 
+function fanContext(sample) {
+  if (!sample?.mode) return '';
+  if (sample.mode === 'manual') return 'Điều khiển thủ công được ưu tiên hơn lịch và ngưỡng.';
+  if (!sample.fan) return 'Quạt sẽ bật khi vượt ngưỡng hoặc đến giờ chạy theo lịch.';
+  const {temperature, co2, config} = sample;
+  const reasons = [];
+  if (Number.isFinite(temperature) && temperature > config?.temp_on)
+    reasons.push('Nhiệt độ vượt ' + config.temp_on + ' °C');
+  if (Number.isFinite(co2) && co2 > config?.co2_on)
+    reasons.push('CO₂ vượt ' + config.co2_on + ' ppm');
+  // Telemetry carries the relay state but not the device's internal latch or active window.
+  return reasons.join(' · ') || 'Quạt có thể đang chạy theo lịch hoặc chưa đủ điều kiện tắt theo ngưỡng.';
+}
+
 function renderReading() {
   for (const key of ['temperature', 'humidity', 'co2']) {
     $(key).textContent = online && reading ? reading[key] ?? '—' : '—';
@@ -108,6 +122,7 @@ function renderReading() {
     ? `${online ? '' : 'Trạng thái cuối · '}${names[reading.mode]} · Quạt ${reading.fan ? 'bật' : 'tắt'}`
     : 'Chưa có trạng thái điều khiển';
 
+  $('fan-context').textContent = online ? fanContext(reading) : '';
   const alerts = [];
   if (online && reading) {
     if (reading.alarm) alerts.push('Số đo vượt ngưỡng cảnh báo.');
@@ -201,9 +216,7 @@ controls();
 setInterval(refresh, 1000);
 
 const timetableForm = $('timetable-form');
-const overrideForm = $('override-form');
 let classId;
-let overrideKey;
 let planSignature;
 let planRequest = 0;
 
@@ -224,17 +237,7 @@ function editClass(item) {
   timetableForm.elements.title.focus();
 }
 
-function editOverride(item) {
-  overrideKey = item.key;
-  $('override-title').textContent = item.title;
-  overrideForm.elements.start.value = dateValue(item.fan_start ?? item.start - 300);
-  overrideForm.elements.end.value = dateValue(item.fan_end ?? item.start);
-  overrideForm.hidden = false;
-  overrideForm.elements.start.focus();
-}
-
 $('class-reset').onclick = resetClass;
-$('override-reset').onclick = () => { overrideForm.hidden = true; };
 
 async function savePlan(path, method, data, message, done) {
   const target = roomId;
@@ -255,14 +258,6 @@ timetableForm.onsubmit = event => {
   savePlan(classId ? '/api/timetable/' + classId : '/api/timetable', classId ? 'PUT' : 'POST',
     {title: fields.title.value, start: timestamp(fields.start.value), end: timestamp(fields.end.value)},
     'Đã lưu buổi học.', resetClass);
-};
-
-overrideForm.onsubmit = event => {
-  event.preventDefault();
-  const fields = overrideForm.elements;
-  savePlan('/api/plan/' + overrideKey, 'PUT',
-    {action: 'custom', start: timestamp(fields.start.value), end: timestamp(fields.end.value)},
-    'Đã lưu giờ chạy quạt.', () => { overrideForm.hidden = true; });
 };
 
 function rowActions(actions) {
@@ -325,9 +320,7 @@ function renderPlan(plan) {
     const path = '/api/plan/' + item.key;
     const fan = item.override === 'cancelled' ? 'Đã hủy khung giờ quạt'
       : 'Quạt ' + formatDate(item.fan_start) + ' → ' + formatDate(item.fan_end);
-    const actions = [['Đổi giờ quạt', () => editOverride(item)]];
-    if (item.override !== 'cancelled') actions.push(['Hủy lịch quạt', () =>
-      savePlan(path, 'PUT', {action: 'cancel'}, 'Đã hủy khung giờ quạt.')]);
+    const actions = [];
     if (item.override) actions.push(['Khôi phục lịch', () =>
       savePlan(path, 'PUT', {action: 'restore'}, 'Đã khôi phục lịch quạt.')]);
     const basis = item.basis === 'history'
@@ -650,7 +643,7 @@ function zoomChart(factor) {
 }
 
 async function updateCharts() {
-  if (!roomId || chartDragging || chartRequest) return;
+  if (!$('charts').clientWidth || !roomId || chartDragging || chartRequest) return;
   const target = roomId;
   const hours = $('chart-hours').value;
   const range = chartRange;
@@ -681,7 +674,19 @@ $('chart-zoom-out').onclick = () => zoomChart(2);
 $('chart-reset').onclick = () => setChartRange(null);
 setInterval(updateCharts, 5000);
 
+function selectView(view) {
+  for (const panel of document.querySelectorAll('[data-panel]'))
+    panel.hidden = panel.dataset.panel !== view;
+  for (const button of document.querySelectorAll('[data-view]'))
+    button.setAttribute('aria-pressed', String(button.dataset.view === view));
+  if (view === 'history') updateCharts();
+}
+
+for (const button of document.querySelectorAll('[data-view]'))
+  button.onclick = () => selectView(button.dataset.view);
+
 function showLogin() {
+  selectView('live');
   account = null;
   rooms = [];
   roomId = null;
@@ -720,8 +725,8 @@ function showRoom(id) {
   planSignature = undefined;
   configForm.reset();
   resetClass();
-  overrideForm.hidden = true;
   const canManage = account.role === 'manager';
+  $('sim-controls').open = false;
   $('sim-controls').hidden = true;
   $('config-card').hidden = !canManage;
   timetableForm.hidden = !canManage;
@@ -771,8 +776,9 @@ function renderOverview() {
     link.type = 'button';
     link.textContent = room.building + ' · ' + room.label + (room.source === 'simulator' ? ' · Giả lập' : '');
     link.onclick = () => {
+      selectView('live');
       showRoom(room.id);
-      $('room-detail').scrollIntoView({block: 'start'});
+      $('room-nav').scrollIntoView({block: 'start'});
     };
     label.append(link);
     tr.append(label);
@@ -813,6 +819,8 @@ async function refreshOverview() {
     $('account').textContent = account.name + ' · ' + (account.role === 'manager' ? 'Quản lý tòa nhà' : 'Giảng viên');
     $('sign-in').hidden = true;
     $('workspace').hidden = false;
+    $('room-nav').hidden = !rooms.length && account.role !== 'manager';
+    $('settings-button').hidden = account.role !== 'manager';
     $('overview').hidden = account.role !== 'manager';
     $('account-management').hidden = account.role !== 'manager';
     $('assigned-panel').hidden = account.role !== 'lecturer' || rooms.length < 2;
@@ -820,7 +828,7 @@ async function refreshOverview() {
     setOptions($('building-filter'), buildings.map(name => [name, name]), true);
     setOptions($('assigned-room'), rooms.map(room => [room.id, room.building + ' · ' + room.label]), false);
     renderOverview();
-    if (!roomId && account.role === 'lecturer' && rooms.length) showRoom(rooms[0].id);
+    if (!roomId && rooms.length) showRoom(rooms[0].id);
   } catch (error) {
     if (version !== overviewVersion) return;
     if (!account) showLogin();

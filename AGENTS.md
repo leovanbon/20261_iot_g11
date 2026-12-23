@@ -101,7 +101,7 @@ Every major chapter should include a course-concept → project decision → evi
 - Keep report aligned with the course marking weights: defining problem 10%, analysis/design 25%, building system 35%, testing 10%, report/presentation 15%, teamwork 5%.
 - If adding report files, place them under a dedicated report directory and keep this guide updated with major scope changes.
 
-## Report status (20 December 2026)
+## Report status (21 December 2026)
 
 - `report/IoT_Group11_Report.md` holds the full course-aligned report: front
   matter, chapters 1 to 9, and appendices A to L, written from the evidence in
@@ -109,11 +109,23 @@ Every major chapter should include a course-concept → project decision → evi
 - Placeholders that the group must fill before submission: team roster and
   student IDs (front matter), individual learning statements (7.2), meeting
   minutes link (8.3), peer assessment (8.5 and L.2), rubric self-assessment
-  (L.5), interface screenshots and photos (G.1, D), firmware version and
+  (L.5), hardware photos (D), firmware version and
   install dates in the asset inventory (K.3), and cost verification (6.4, B).
+- Appendix I.2 records a 60.35 h field profile with gaps and a separate
+  45 h 12 min 55 s single-boot live delivery interval measured on 21 December.
+  Repeat the latter check with `evaluation/live_receipt_run.sql`.
 - The report states the known gaps honestly: no 7-day continuous live trial
-  (only 60.35 h live data), 10-minute offline case is modelled, no signed OTA
+  or formal intervention log, 10-minute offline case is modelled, no signed OTA
   or rollback, no mTLS, no admin audit log, no privacy/legal basis statement.
 - Authored prose avoids the em dash character; tables use ASCII dashes.
 - When adding new benchmark or trial evidence, update the affected tables in
   the report (5.3, 5.4, 5.5, I.2) and keep `data_origin` labels intact.
+
+
+## Defense and dashboard update (24 December 2026)
+
+- `report/Assignments_and_IoT_Backend.md` relates the nine lab solutions to the implementation and documents the ThingsBoard alternative.
+- Use `report/Group11_Defense.md` for the architecture and code presentation. The group will design slides manually. The earlier PowerPoint and PDF are archival.
+- Appendix G contains local simulator screenshots captured by `evaluation/check_dashboard.py`. Keep their provenance distinct from hardware measurements.
+- Dashboard navigation separates live control, history, schedules and manager settings. The UI can restore existing schedule exceptions. Customization and cancellation remain in the manager API.
+- NFR2a times application ACK display. NFR2b checks subsequent telemetry separately.

@@ -6,6 +6,33 @@ environment monitoring and proactive ventilation system.
 | File | Contents |
 |---|---|
 | [IoT_Group11_Report.md](IoT_Group11_Report.md) | The full report: main chapters 1 to 9 plus appendices A to L |
+| [From nine assignments to the IoT backend](Assignments_and_IoT_Backend.md) | Lab solutions, backend design, ThingsBoard trade-offs and a replay demonstration |
+| [Architecture and code walkthrough](Group11_Defense.md) | Current defense outline with 14 sections, source excerpts, Mermaid diagrams, notes and a local demonstration |
+| [Earlier capstone presentation](Group11_Capstone_Presentation.pptx) | 40 slides with speaker notes, including 27 defense slides and 13 technical reference slides |
+| [Presentation PDF](Group11_Capstone_Presentation.pdf) | Widescreen projection copy |
+
+## Current presentation
+
+Use [Group11_Defense.md](Group11_Defense.md) to design the slides manually.
+Sections 1–5 cover the device and network, 6–9 follow a class into the ESP32
+schedule, and 10–14 trace replay, access control and command confirmation.
+The report holds the measurements for questions. Appendix G includes
+[screenshots of the local simulator](screens/).
+
+## Earlier presentation guide
+
+The existing PowerPoint and PDF predate the dashboard changes.
+
+| Slides | Subject | Report coverage |
+|---|---|---|
+| 1–6 | Problem, users, requirements, architecture choices and room hardware | Chapters 1–3, Appendices A–D |
+| 7–13 | Telemetry, offline replay, database indexes, commands, prediction, schedule synchronization and the dashboard | Chapters 3–4, Appendices C, E–G |
+| 14–15 | Ubuntu provisioning, TLS publication, internal routes and service ownership | Chapters 3–4, Appendix K |
+| 16–23 | Tests, hardware timing, field profile, continuous run, replay, modeled ventilation and fault diagnosis | Chapters 5–6, Appendices H–I |
+| 24–27 | Operating cost, team deliverables, roadmap and conclusion | Chapters 6–8, Appendices B, J–L |
+| 28–40 | Requirements, as-built wiring, worked SQL example, API access, demo, trial, security, handover, cost sensitivity, teamwork and references | Chapter 9 and Appendices A–L |
+
+Slide 13 shows the local simulator dashboard. Slide 19 charts measured hourly CO₂. Slide 22 compares simulated control policies.
 
 Sources of truth used while writing:
 

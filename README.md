@@ -27,7 +27,7 @@ Hệ thống IoT giám sát nhiệt độ, độ ẩm, CO₂ và hiện diện t
 - **Giám sát thời gian thực.** Thiết bị gửi số đo nhiệt độ, độ ẩm, CO₂, hiện diện, cảnh báo, chế độ và trạng thái quạt mỗi 5 giây. Dashboard hiển thị trạng thái kết nối (online nếu nhận bản tin trong 15 giây gần nhất), cảnh báo, trạng thái radar và lịch sử tới 7 ngày.
 - **Điều khiển tại biên.** Firmware tự chạy luật ngưỡng có trễ (bật khi vượt ngưỡng bật, tắt khi cả nhiệt độ và CO₂ cùng dưới ngưỡng tắt) và thực thi lịch quạt đã lưu trong NVS, kể cả khi mất mạng hoặc mất backend.
 - **Điều khiển từ xa.** Chuyển chế độ `auto`/`manual`, bật/tắt quạt thủ công, đổi ngưỡng, cấu hình kịch bản mô phỏng. Mỗi lệnh có ID, đích `target` và hạn `expires_at` 5 giây; thiết bị trả ACK `applied`/`rejected` qua MQTT.
-- **Dự đoán và thông gió chủ động.** Backend dự đoán khung có người trong 24 giờ tới từ thời khóa biểu và lịch sử hiện diện 28 ngày (khung 30 phút cùng thứ/giờ, tối thiểu 12 mẫu/khung, ít nhất 2 ngày dữ liệu, tỷ lệ ≥ 65%). Lịch quạt bật trước 5/10/15 phút tùy mức nhiệt độ và CO₂; quản lý có thể sửa giờ, hủy hoặc khôi phục từng lần chạy.
+- **Dự đoán và thông gió chủ động.** Backend dự đoán khung có người trong 24 giờ tới từ thời khóa biểu và lịch sử hiện diện 28 ngày (khung 30 phút cùng thứ/giờ, tối thiểu 12 mẫu/khung, ít nhất 2 ngày dữ liệu, tỷ lệ ≥ 65%). Lịch quạt bật trước 5/10/15 phút tùy mức nhiệt độ và CO₂; quản lý sửa thời khóa biểu và có thể khôi phục ngoại lệ cũ. API quản lý vẫn hỗ trợ chỉnh giờ và hủy từng lần chạy.
 - **Đồng bộ lịch bền vững.** Scheduler tính các khung quạt, gộp tối đa 32 khung, gửi xuống thiết bị kèm `revision` tăng dần và đối chiếu ACK cùng `schedule_revision` thiết bị báo về.
 - **Chống mất dữ liệu khi gián đoạn.** Firmware đệm tối đa 1.024 mẫu trong RAM (khoảng 85 phút ở chu kỳ 5 giây), khi kết nối lại ưu tiên mẫu mới rồi gửi bù mẫu cũ kèm `measured_at`/`sample_age_ms`. Receiver đặt mẫu gửi bù vào đúng thời điểm đo, chống trùng bằng `sample_id`, không dùng mẫu gửi bù để làm mới trạng thái online.
 - **Phân quyền và quản trị tài khoản.** Quản lý theo tòa nhà; giảng viên theo phòng được giao. Quản lý tạo/sửa/khóa tài khoản giảng viên, gán phòng, đổi mật khẩu trên web; thay đổi quyền hoặc mật khẩu thu hồi ngay các phiên đang mở. Mật khẩu băm bằng `scrypt`, phiên lưu trong SQLite, cookie `HttpOnly; SameSite=Strict` (thêm `Secure` trên VPS).
@@ -108,7 +108,7 @@ Mở **http://127.0.0.1:8080**. Mặc định chạy hai phòng giả lập `roo
 
 | Tài khoản demo | Mật khẩu | Quyền |
 |---|---|---|
-| `quanly` | `quanly-demo` | Quản lý Tòa A: xem tổng quan, điều khiển, đặt ngưỡng, sửa thời khóa biểu/lịch quạt, quản lý tài khoản giảng viên |
+| `quanly` | `quanly-demo` | Quản lý Tòa A: xem tổng quan, điều khiển, đặt ngưỡng, sửa thời khóa biểu, quản lý tài khoản giảng viên |
 | `giangvien` | `giangvien-demo` | Xem Phòng 101, chuyển chế độ, bật/tắt quạt |
 
 Tùy chọn `run.py`:
@@ -125,6 +125,13 @@ python3 run.py --esp32-lan 192.168.1.29 --no-simulator
 - `--site-config`: dùng cấu hình phòng/tài khoản riêng (xem phần sau).
 - `--broker-config`: dùng file cấu hình Mosquitto có xác thực/ACL; kết hợp `MQTT_OPTIONS_FILE` nếu client cần thêm tùy chọn xác thực/TLS.
 - `--esp32-lan <IPv4 LAN>`: mở thêm listener MQTT trên địa chỉ LAN cho một ESP32 thật. Listener demo này **không yêu cầu xác thực**, chỉ giới hạn topic bằng ACL theo phòng `source: hardware`; chỉ dùng trong mạng thử nghiệm riêng. Cần `IOT_SITE_CONFIG` hoặc dùng cấu hình mặc định đưa `room01` sang nguồn `hardware`.
+
+Dashboard mở phòng đầu tiên được cấp quyền. Kiểm tra tên phòng trước khi gửi lệnh.
+
+- **Tổng quan** hiển thị số đo, trạng thái quạt, điều khiển và kết quả lệnh. Nếu quạt đang bật mà không có số đo vượt ngưỡng bật, giao diện nêu hai khả năng là lịch quạt và độ trễ của ngưỡng. Thiết bị chưa gửi nguyên nhân cụ thể.
+- **Lịch sử** tải biểu đồ khi mở.
+- **Lịch học và quạt** hiển thị dự đoán và các khung chạy quạt. Quản lý có thể sửa buổi học.
+- **Cài đặt** dành cho quản lý, gồm ngưỡng và tài khoản giảng viên. Mở **Kịch bản thử nghiệm** trong phòng giả lập để thử các tình huống.
 
 Chọn **Thủ công**, đợi xác nhận rồi **Bật quạt**/**Tắt quạt**. Chọn **Tự động** để dùng ngưỡng và lịch. Khi chạy lại demo, dữ liệu cũ nằm trong `data/` (đã bỏ qua trong git).
 
@@ -403,6 +410,8 @@ Chạy bộ kiểm thử:
 ```sh
 python3 -m unittest discover -s tests -v
 ```
+
+Kiểm tra giao diện riêng bằng `python3 evaluation/check_dashboard.py` với Playwright và Chromium. Có thể đặt `CHROMIUM_PATH` nếu dùng trình duyệt cài sẵn. Test tự chạy hai phòng giả lập trong thư mục tạm. Đặt `SCREEN_DIR` trỏ đến thư mục ảnh nếu cần chụp lại giao diện.
 
 Bộ test bao gồm luật ngưỡng/trễ, dự đoán hiện diện, phân quyền theo tòa nhà/phòng, quản lý tài khoản và thu hồi phiên, receiver (chống trùng, mẫu gửi bù, retained/stale, payload lỗi, giới hạn lịch sử), luồng end-to-end và lập lịch quạt.
 
