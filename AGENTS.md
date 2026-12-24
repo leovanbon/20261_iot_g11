@@ -106,17 +106,24 @@ Every major chapter should include a course-concept → project decision → evi
 - `report/IoT_Group11_Report.md` holds the full course-aligned report: front
   matter, chapters 1 to 9, and appendices A to L, written from the evidence in
   `evaluation/results/`. `report/README.md` is the index.
-- Placeholders that the group must fill before submission: team roster and
-  student IDs (front matter), individual learning statements (7.2), meeting
-  minutes link (8.3), peer assessment (8.5 and L.2), rubric self-assessment
-  (L.5), hardware photos (D), firmware version and
-  install dates in the asset inventory (K.3), and cost verification (6.4, B).
+- Placeholders that the group must fill before submission: peer-assessment
+  averages (front matter, L.2), per-member work-log rows (8.2), individual
+  learning statement personalisation (7.2), rubric self-assessment
+  (L.5), hardware photos (D), firmware version and install dates in the asset
+  inventory (K.3), and cost verification (6.4, B). The roster is filled:
+  Bùi Tiến Dũng 202416167 (device), Nguyễn Thị Hải Linh 202416263 (backend
+  and interface), Nguyễn Gia Khánh 202416803 (deployment, operations and
+  security; owns the VPS).
 - Appendix I.2 records a 60.35 h field profile with gaps and a separate
   45 h 12 min 55 s single-boot live delivery interval measured on 21 December.
   Repeat the latter check with `evaluation/live_receipt_run.sql`.
 - The report states the known gaps honestly: no 7-day continuous live trial
   or formal intervention log, 10-minute offline case is modelled, no signed OTA
   or rollback, no mTLS, no admin audit log, no privacy/legal basis statement.
+- Section 3.7 is a full security design: threat model and trust boundaries
+  (3.7.1), controls by layer (3.7.2), defense in depth pairs (3.7.3), input
+  validation surface (3.7.4), secrets handling (3.7.5) and residual gaps
+  (3.7.6). Keep it in sync with Appendix J when controls change.
 - Authored prose avoids the em dash character; tables use ASCII dashes.
 - When adding new benchmark or trial evidence, update the affected tables in
   the report (5.3, 5.4, 5.5, I.2) and keep `data_origin` labels intact.

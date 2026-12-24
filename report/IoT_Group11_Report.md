@@ -15,16 +15,16 @@
 
 ## Team
 
-The repository git history contains a single author, so the team roster below is a
-placeholder that the group must fill in before submission. Contribution
-percentages, student IDs and peer-assessment results are likewise pending.
+| Member | Student ID | Role (architecture layer) | Main deliverables owned | Peer-assessment average |
+|---|---|---|---|---|
+| Bùi Tiến Dũng | 202416167 | Device lead: hardware, wiring, firmware | BOM, pin table, firmware sources, circuit and radar tests | TO FILL |
+| Nguyễn Thị Hải Linh | 202416263 | Backend and interface lead: server, database, API, dashboard | Schema, endpoint list, tests, simulation, dashboard views, demo script | TO FILL |
+| Nguyễn Gia Khánh | 202416803 | Deployment, operations and security lead (VPS owner) | Install and provisioning scripts, Nginx TLS, Mosquitto ACLs, systemd units, security dossier, backup and trial-operation hosting | TO FILL |
 
-| Member  | Student ID | Role (architecture layer)               | Main deliverables owned          | Peer-assessment average |
-| ------- | ---------- | --------------------------------------- | -------------------------------- | ----------------------- |
-| TO FILL | TO FILL    | Device lead: hardware, wiring, firmware | BOM, pin table, firmware sources | TO FILL                 |
-| TO FILL | TO FILL    | Backend lead: server, database, API     | Schema, endpoint list, tests     | TO FILL                 |
-| TO FILL | TO FILL    | Interface lead: dashboard, UX           | Screens, demo script             | TO FILL                 |
-| TO FILL | TO FILL    | Deployment and security lead            | VPS install, security dossier    | TO FILL                 |
+Git history in this working copy attributes commits to one account, so
+contribution evidence for the teamwork criterion comes from this ownership
+table, the per-member work log in Section 8.2 and the peer assessment in
+Appendix L.2 rather than from commit authorship alone.
 
 ## Abstract
 
@@ -431,29 +431,117 @@ Appendix F. Design choices worth noting:
 
 The security design follows the lifecycle view from Chapter 4 and the
 twelve-item checklist in Section 4.5.5. Appendix J records the evidence per
-item. The headline decisions:
+checklist item and Chapter 6.5 maps the result onto OWASP IoT Top 10, ETSI
+EN 303 645 and NIST IR 8259A. This section explains the design itself: what
+the system protects, against whom, and why the controls sit where they do.
 
-- Per-device MQTT credentials with an ACL that lets a device publish only its
-  own telemetry and ACK topics and read only its own command topic.
-- A separate backend MQTT account on a separate loopback listener.
-- No anonymous listeners on the VPS; the local LAN demo listener is anonymous
-  but documented as trusted-LAN only.
-- TLS 1.2/1.3 at Nginx with Let's Encrypt certificates and a renewal hook.
-- Scrypt password hashes, SQLite-backed sessions with an 8 h lifetime,
-  `HttpOnly; SameSite=Strict` cookies (plus `Secure` and `__Host-` on the VPS).
-- Login rate limiting at Nginx (10 requests/min per IP) plus a backend limiter
-  of 15 failures per 60 s per IP and account.
-- An origin check on every mutation.
-- Session revocation when an account's rooms, password or enabled flag change.
-- Receiver revalidation of topic, device ID and source before storing a
-  payload, so a device cannot write another room's data even if MQTT ACLs
-  were misconfigured.
-- Command expiry of 5 s with a target check and ACK, so a stale command cannot
-  fire later.
+### 3.7.1 Security goals and threat model
+
+The system has four assets worth protecting. Occupancy history is personal
+data. Fan control has a physical effect in a shared room, so an unauthorised
+command is a safety as well as a security problem. Accounts and sessions
+gate every action. The monitoring pipeline itself must stay available, or
+the room loses its alarm and its history.
+
+| Trust boundary | Adversary and action | Design response |
+|---|---|---|
+| Internet to Nginx | Unauthenticated API probing, credential stuffing, oversized bodies, login brute force | Only 80 and 443 are public; TLS 1.2/1.3; login rate limit at Nginx plus a backend limiter; 4 KiB body cap |
+| Nginx to loopback services | Anything that bypasses the front door | Broker listeners and the backend bind to 127.0.0.1 only; Nginx is the single entry point |
+| School Wi-Fi to device | Passive observer reading telemetry or credentials, or injecting broker frames | WSS with server certificate verification; per-device username and password; no plain-text hop to the internet |
+| Device to backend | Compromised or counterfeit device publishing false data, writing another room's topics, or flooding | Per-device MQTT ACL; receiver revalidates topic, device ID and source; payload size and range checks; dedup by `sample_id` |
+| User to API | A lecturer acting outside their assignment, or a stale command firing later | Authorisation rechecked per request; command carries ID, target and 5 s expiry; device ACKs applied or rejected |
+| Operator to VPS | Misconfiguration exposing secrets or listeners | Write-once provisioning, root-owned files, systemd sandboxing, documented firewall task |
+
+Three risks are accepted and stated rather than hidden: physical tamper with
+the device enclosure, compromise of the VPS root account, and radio jamming.
+None of them is addressed by application code, and Chapter 6.3 lists the
+first two in the limitations table.
+
+### 3.7.2 Controls by layer
+
+| Layer | Control | Where implemented |
+|---|---|---|
+| Device | Wi-Fi and MQTT credentials live outside git in `wifi_config.h`; the fallback network credentials must be set as a pair or compilation fails | `wifi_config.example.h`, `wifi_profiles.h` |
+| Device | `WiFi.persistent(false)` keeps credentials out of NVS flash | `wifi_profiles.h` |
+| Device | TLS server verification pinned to `G11_MQTT_CA_CERT`; no verification-disabling call in the tree | `telemetry.h`, `clock_sync.h` |
+| Device | Command checks: 32 hexadecimal ID, exact `target`, expiry inside `now` to `now + 15` s, valid clock required before anything applies | `telemetry.h::apply` |
+| Device | Input validation of thresholds and schedule: ordering of ON and OFF pairs, vacant thresholds at or above occupied ones, vacancy wait 5 to 1800 s, at most 32 windows, integers below 2^53 | `telemetry.h::applyConfig`, `applySchedule` |
+| Device | Fail-safe relay boot: the pin is parked at the OFF level before it becomes an output, so a reset cannot glitch the fan | `control.h::begin` |
+| Transport | MQTT over WSS at `/mqtt`, HTTPS for the dashboard, TLS 1.2/1.3 with Let's Encrypt certificates and a renewal hook that reloads Nginx, no anonymous broker listener, `persistence false`, `retain_available false`, `max_packet_size 8192` | Nginx and Mosquitto configs |
+| Server ingress | `client_max_body_size 4k`; login limit 10 requests per minute with `burst=10` and a JSON 429; `X-Real-IP` trusted only from loopback | `nginx-https.conf` |
+| Application | Scrypt hashes (n=2^14, r=8, p=1), 32-byte session tokens stored only as SHA-256, session fingerprint binding role, rooms and password hash, 8 h lifetime, revocation on any account change, dummy hash for unknown users so timing does not reveal valid names | `access.py` |
+| Application | Session cookie `HttpOnly` and `SameSite=Strict`, upgraded to `Secure` with the `__Host-` prefix on the VPS | `access.py::session_cookie` |
+| Application | Origin check on every mutation, authorisation rechecked per request, and a capability check that returns 409 for dual-threshold config until the device reports `vacancy_seconds` | `server.py` |
+| Data | Unique index on `(source, sample_id)`, replay stored at capture time and never replacing live state, 7-day retention deletion on every write, session expiry cleanup | `storage.py`, `receiver.py` |
+| Operations | Dedicated non-login users, `UMask=0077`, `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `StateDirectory` mode 0700 | systemd units |
+| Operations | Write-once provisioning under `umask 077`, secrets at `bootstrap.json` 0600, `site.json` 0640, passwd and ACL files 0400, automatic WSS listener rollback if the broker fails to restart | `provision.py`, `install.sh` |
+
+### 3.7.3 Defense in depth
+
+No single control is trusted alone. Each rule below is enforced at two or
+more independent points, so one misconfiguration does not open the system.
+
+| Rule | First enforcement | Second enforcement |
+|---|---|---|
+| Topic isolation | Mosquitto ACL: one device writes only its own telemetry and ACK, reads only its own command topic | Receiver revalidates topic against `device_id` and `source` from `site.json` before storing |
+| Payload size | Nginx `client_max_body_size 4k` | Backend body limit 4,096 bytes; receiver drops envelopes over 32 KiB and payloads over 4 KiB |
+| Login abuse | Nginx 10 requests per minute per IP, JSON 429 | Backend 15 failures per 60 s per IP and account |
+| Command freshness | Server stamps `expires_at = now + 5` s and marks the row `timeout` without an ACK | Device requires a valid clock, rejects anything outside `now` to `now + 15` s, and updates only one pending, timed-out or failed row |
+| Cross-site requests | `SameSite=Strict` cookie | Server compares the `Origin` header with the public origin on every mutation |
+| Replay and stale data | Broker forbids retained messages | Receiver drops retained and stale frames; buffered replay lands at capture time and never becomes live state |
+| Threshold configuration | `common.validate_config` checks ordering, ranges and the vacancy fields | Firmware revalidates in `applyConfig` and refuses to save on failure |
+| Clock trust | SNTP plus HTTPS `Date` fallback | Device rejects every command with `Waiting for NTP` until the clock is valid, which also blocks expiry-window bypass |
+
+### 3.7.4 Input validation surface
+
+The receiver treats every inbound frame as hostile. A frame is stored only
+if all of the following hold; otherwise it is dropped with a log line and
+the receiver keeps running.
+
+- Envelope is a JSON object on a `g11/<room>/telemetry` or `/ack` topic with
+  a matching room, and the payload is at most 4 KiB.
+- `device_id` and `source` match the room configuration.
+- Temperature, humidity and CO₂ are numbers inside -40 to 80 °C, 0 to 100
+  percent and 0 to 5000 ppm, or null.
+- `occupied` and `sensor_error` are booleans; on hardware, `co2_status` is
+  one of `ok`, `warmup`, `uart_error`, `out_of_range` and `ok` exactly when
+  `co2` is not null.
+- Control state, when present, is a valid mode, fan boolean, alarm boolean
+  and config; config passes the threshold, alarm and vacancy rules.
+- New profile fields, when present, are valid: `profile` is `occupied` or
+  `vacant`, `fan_reason` is one of `idle`, `temperature`, `co2`,
+  `schedule`, `manual`, and `vacancy_remaining_s` is an integer from 0 to
+  1800.
+- `sample_id` is 1 to 64 characters, `schedule_revision` is below 2^53,
+  `measured_at` is a plausible epoch, and buffered samples carry an age
+  below 7 days.
+
+The device applies the same discipline to inbound commands before acting:
+it parses with cJSON, ignores an invalid ID or mismatched target, and
+validates the value domain for each command type. The server mirrors the
+capability check so a manager cannot send dual-threshold config to a device
+that has not advertised support.
+
+### 3.7.5 Secrets and credentials
+
+- `firmware/sensor_console/wifi_config.h` is git-ignored and holds the only
+  copy of the Wi-Fi and MQTT credentials outside the VPS. The committed
+  example contains placeholders.
+- On the VPS, `provision.py` creates `bootstrap.json` (root 0600,
+  write-once), `site.json` (root:iot-g11 0640) and the Mosquitto passwd and
+  ACL files (0400). Re-running `stage` never regenerates them.
+- Nothing in the repository is a credential. The demo accounts published in
+  `README.md` exist only for the local demo and are never deployed.
+- Session tokens are 32 random bytes, sent as a cookie and stored only as a
+  SHA-256 hash, so a database leak does not expose live sessions.
+
+### 3.7.6 Residual gaps
 
 Known gaps are documented rather than hidden: no signed OTA or rollback, no
 mutual TLS on the device hop, no admin-action audit log, and no formal legal
-basis statement for occupancy data. See Appendix J.
+basis statement for occupancy data. Appendix J records the state and the
+remaining work for each item, and Chapter 7.3 puts signed OTA, mTLS and the
+audit log on the roadmap.
 
 ## 3.8 Deployment design
 
@@ -1163,18 +1251,23 @@ timer still needs independent classroom validation.
 
 ## 7.2 Individual and team learning statements
 
-These statements are placeholders for each member to personalise before
+Each member should personalise the statement below in their own words before
 submission. The course expects a statement of what each member learned, not a
 generic list.
 
-- Device lead: TO FILL. Expected topics: sensor selection criteria, hysteresis
-  tuning, radar hold time, UART framing, NVS persistence.
-- Backend lead: TO FILL. Expected topics: SQLite schema and indexes, dedup
-  with QoS 1, timetable windows, scheduler idempotence.
-- Interface lead: TO FILL. Expected topics: charting 600 points, polling
-  cycles, accessibility, Vietnamese UI.
-- Deployment and security lead: TO FILL. Expected topics: Nginx TLS, Mosquitto
-  ACLs, systemd hardening, write-once provisioning.
+- Bùi Tiến Dũng (device lead). Expected topics: sensor selection criteria,
+  hysteresis with the occupied and vacant profiles, radar hold and vacancy
+  timing, CO₂ UART frame detection, NVS persistence across reboots, relay
+  polarity and fail-safe boot.
+- Nguyễn Thị Hải Linh (backend and interface lead). Expected topics: SQLite
+  schema and index-to-query mapping, deduplication under QoS 1, timetable
+  windows with 5/10/15 minute leads, scheduler idempotence, receiver input
+  validation, charting with a 600-point cap and the four-view dashboard.
+- Nguyễn Gia Khánh (deployment, operations and security lead). Expected
+  topics: two-stage VPS install and write-once provisioning, Nginx TLS and
+  the WSS entry point, Mosquitto per-device ACLs, systemd hardening, backup
+  and restore, certificate renewal, and the honest gaps (signed OTA, mTLS,
+  audit logging).
 
 ## 7.3 Roadmap
 
@@ -1200,11 +1293,22 @@ seated-occupant traces before selecting a deployment-specific setting.
 
 ## 8.1 Role allocation by architecture layer
 
-The course recommends splitting the team by layer so each member owns a
-deliverable and can defend it. The team followed this split, and the roster
-above records it. In addition, the group agreed that every member should be
-able to answer questions on any part, which is why the fault log in Appendix
-H is written from the point of view of the person who diagnosed the issue.
+The course reference allocation for a team of four (Chapter 5.6.1) packs into
+three roles here. Nguyễn Gia Khánh owns the VPS, so the deployment and
+security layer is his; the interface work shares the backend layer with
+Nguyễn Thị Hải Linh; Bùi Tiến Dũng owns the device layer end to end.
+
+| Member | Primary scope | Secondary scope | Deliverables owned |
+|---|---|---|---|
+| Bùi Tiến Dũng | Device layer: sensors, wiring, firmware, energy | Hardware evidence: circuit test, overnight logs, radar and relay tuning | BOM (B), pin table (D), firmware sources, `ket-qua-kiem-tra-mach-cuoi-ky.json` |
+| Nguyễn Thị Hải Linh | Backend layer: server, database, API, planning, tests | Interface layer: dashboard views, screenshots, demo script; simulation scripts | Schema (E), endpoints (F), tests, `web/`, `generate_scenarios.py`, `check_dashboard.py` |
+| Nguyễn Gia Khánh | Deployment and operations on the VPS he owns: install, TLS, broker ACLs, systemd, backup, trial hosting | Security dossier and its framework mapping | `deploy/ubuntu/`, Appendix J and K, Nginx and Mosquitto configs, live-receipt trial on the VPS |
+
+Every member must still be able to answer questions on any part, which is
+why the fault log in Appendix H is written from the point of view of the
+person who diagnosed the issue. For the defense: Khánh presents the VPS and
+security items (slide 19 and backup slide D), Linh presents backend and
+dashboard items, and Dũng presents device and wiring items.
 
 ## 8.2 Git workflow and work log
 
@@ -1216,9 +1320,16 @@ copy:
 - `ec60891` 2026-12-18 document architecture and IoT communication design
 - `8976ea0` 2026-12-19 new doc
 
-The work log is maintained through these commits plus the evaluation result
-files, each of which records its capture time and origin. The team should add
-a per-member work log table here before submission.
+Commit authorship alone does not attribute work to members, so the work log
+below carries the per-member evidence. Each row should list the date range,
+the files or evidence the member produced, and one sentence on what they
+learned.
+
+| Member | Period | Work items and evidence | Notes |
+|---|---|---|---|
+| Bùi Tiến Dũng | TO FILL | TO FILL (firmware files, circuit test, wiring photos) | |
+| Nguyễn Thị Hải Linh | TO FILL | TO FILL (backend and web files, tests, simulation results) | |
+| Nguyễn Gia Khánh | TO FILL | TO FILL (deploy scripts, VPS logs, certificate and trial records) | |
 
 ## 8.3 Meetings
 
@@ -2195,14 +2306,18 @@ repository default (presence pin GPIO32, relay active HIGH).
 
 ## K.3 Asset inventory
 
-| Asset | ID | Location | Firmware version | Installed | Notes |
-|---|---|---|---|---|---|
-| ESP32 + DHT22 + CO₂ + LD2420 | `esp32-room01-01` | Phòng 101 | TO FILL (sketch revision) | 2026-12 (exact date TO FILL) | Physical sample |
-| Relay module (active HIGH, NO) | part of `esp32-room01-01` | Phòng 101 | n/a | same | Trigger level documented |
-| VPS Ubuntu | iot.handsomeinformaticsclub.xyz | VPS provider | n/a | 2026-12 (TO FILL) | Nginx, Mosquitto, backend |
-| Mosquitto broker | `iot-g11-mqtt.service` | VPS | n/a | same | Two listeners, loopback only |
-| Backend | `iot-g11.service` | VPS | n/a | same | Loopback HTTP 18081 |
-| Certificate | Let's Encrypt for the domain | VPS | n/a | see renewal config | Renewal hook reloads Nginx |
+Asset owners follow the role allocation in Section 8.1: Bùi Tiến Dũng owns
+the device assets, Nguyễn Gia Khánh owns the VPS and its services, and
+Nguyễn Thị Hải Linh owns the backend code that runs there.
+
+| Asset | ID | Location | Firmware version | Installed | Owner | Notes |
+|---|---|---|---|---|---|---|
+| ESP32 + DHT22 + CO₂ + LD2420 | `esp32-room01-01` | Phòng 101 | TO FILL (sketch revision) | 2026-12 (exact date TO FILL) | Bùi Tiến Dũng | Physical sample |
+| Relay module (active HIGH, NO) | part of `esp32-room01-01` | Phòng 101 | n/a | same | Bùi Tiến Dũng | Trigger level documented |
+| VPS Ubuntu | iot.handsomeinformaticsclub.xyz | VPS provider | n/a | 2026-12 (TO FILL) | Nguyễn Gia Khánh | Nginx, Mosquitto, backend |
+| Mosquitto broker | `iot-g11-mqtt.service` | VPS | n/a | same | Nguyễn Gia Khánh | Two listeners, loopback only |
+| Backend | `iot-g11.service` | VPS | n/a | same | Nguyễn Gia Khánh (host), Nguyễn Thị Hải Linh (code) | Loopback HTTP 18081 |
+| Certificate | Let's Encrypt for the domain | VPS | n/a | see renewal config | Nguyễn Gia Khánh | Renewal hook reloads Nginx |
 
 Certificate issue and expiry dates are visible with:
 
@@ -2252,15 +2367,14 @@ See Appendix J. It is part of this dossier.
 ## L.1 Role allocation
 
 The team split work by architecture layer, following the Chapter 5.6.1
-reference allocation. Each member owns a deliverable and must be able to
-present it.
+reference allocation packed into three roles. Each member owns a deliverable
+and must be able to present it.
 
-| Role | Scope | Deliverables |
-|---|---|---|
-| Device lead | Hardware, wiring, firmware, energy | BOM, pin table, firmware sources |
-| Backend lead | Server, database, API, alert rules | Schema, endpoint list, tests |
-| Interface lead | Dashboard, UX, demo | Screens, demo script, backup video |
-| Deployment and security lead | VPS install, TLS, ACLs, audit | Install scripts, security dossier |
+| Member | Role | Scope | Deliverables |
+|---|---|---|---|
+| Bùi Tiến Dũng | Device lead | Hardware, wiring, firmware, energy, sensor testing | BOM, pin table, firmware sources, circuit and radar test records |
+| Nguyễn Thị Hải Linh | Backend and interface lead | Server, database, API, planning, tests, dashboard, simulation | Schema, endpoint list, tests, dashboard views, screenshots, demo script |
+| Nguyễn Gia Khánh | Deployment, operations and security lead (VPS owner) | VPS install, TLS, broker ACLs, systemd, provisioning, backup, trial hosting, audit | Install scripts, Nginx and Mosquitto configs, security dossier, handover runbook |
 
 ## L.2 Peer assessment
 
@@ -2271,10 +2385,9 @@ teamwork criterion in the rubric.
 
 | Member | Contribution (1-5) | Communication (1-5) | Reliability (1-5) | Average | Comments |
 |---|---|---|---|---|---|
-| TO FILL | | | | | |
-| TO FILL | | | | | |
-| TO FILL | | | | | |
-| TO FILL | | | | | |
+| Bùi Tiến Dũng (202416167) | | | | | |
+| Nguyễn Gia Khánh (202416803) | | | | | |
+| Nguyễn Thị Hải Linh (202416263) | | | | | |
 
 ## L.3 Git evidence
 

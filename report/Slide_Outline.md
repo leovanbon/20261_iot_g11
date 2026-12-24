@@ -52,14 +52,14 @@ flowchart LR
 
 ### 04 · Yêu cầu phi chức năng và tiêu chí nghiệm thu · 25 giây
 
-| Mã | Phép đo | Mục tiêu |
-|---|---|---|
-| NFR1 | Từ lúc đo đến khi hiển thị | ≤ 10 giây |
-| NFR2a | Từ lúc nhấn đến khi thấy ACK ứng dụng | ≤ 5 giây |
-| NFR2b | Mẫu mới sau lệnh | 10/10 mẫu khớp trong 12 giây sau ACK |
-| NFR3 | Từ mẫu cuối đến khi báo mất kết nối | ≤ 15 giây |
-| NFR4 | Lưu trữ và truy vấn lịch sử | 7 ngày, ≤ 600 điểm |
-| NFR5 | Giảng viên truy cập phòng chưa được giao | Từ chối cả đọc và ghi |
+| Mã    | Phép đo                                  | Mục tiêu                             |
+| ----- | ---------------------------------------- | ------------------------------------ |
+| NFR1  | Từ lúc đo đến khi hiển thị               | ≤ 10 giây                            |
+| NFR2a | Từ lúc nhấn đến khi thấy ACK ứng dụng    | ≤ 5 giây                             |
+| NFR2b | Mẫu mới sau lệnh                         | 10/10 mẫu khớp trong 12 giây sau ACK |
+| NFR3  | Từ mẫu cuối đến khi báo mất kết nối      | ≤ 15 giây                            |
+| NFR4  | Lưu trữ và truy vấn lịch sử              | 7 ngày, ≤ 600 điểm                   |
+| NFR5  | Giảng viên truy cập phòng chưa được giao | Từ chối cả đọc và ghi                |
 
 Dùng lại các mã này ở slide 23. Phân biệt chu kỳ lấy mẫu 5 giây với độ trễ hiển thị. NFR2a dừng đồng hồ khi người dùng thấy ACK. Xem báo cáo A.
 
