@@ -18,7 +18,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from backend.access import Room
-from backend.planning import DAY, SCHEMA, SLOT, lead_seconds, predictions
+from backend.planning import DAY, SCHEMA, lead_seconds, predictions
 from backend.storage import RoomStorage, encode
 from common import DEFAULTS, automatic
 from profile_measurements import ZONE, iso
@@ -206,6 +206,38 @@ def score(rows, key):
     }
 
 
+# Reproduce the retired history-based benchmark without adding it to live planning.
+SLOT = 1800
+HISTORY_DAYS = 28
+ROOM_ZONE = ZONE
+
+def historical_slots(db, source, now):
+    ratios = {}
+    midnight = (now + 7*3600)//DAY*DAY - 7*3600
+    rows = db.execute('SELECT * FROM presence WHERE source=? AND slot>=? AND slot<? AND samples>=12',
+                      (source, now-HISTORY_DAYS*DAY, midnight))
+    for row in rows:
+        local = datetime.fromtimestamp(row['slot'], ROOM_ZONE)
+        key = (local.weekday(), local.hour, local.minute)
+        ratios.setdefault(key, []).append(row['occupied']/row['samples'])
+    return {key: sum(values)/len(values) for key, values in ratios.items() if len(values) >= 2}
+
+def historical_baseline(db, source, now):
+    classes = predictions(db, source, {}, now)
+    candidates = list(classes)
+    horizon = now + DAY
+    ratios = historical_slots(db, source, now)
+    for start in range(now//SLOT*SLOT, horizon+1, SLOT):
+        end = start + SLOT
+        local = datetime.fromtimestamp(start, ROOM_ZONE)
+        ratio = ratios.get((local.weekday(), local.hour, local.minute), 0)
+        if ratio < 0.65 or any(row['start'] < end and start < row['end'] for row in classes):
+            continue
+        candidates.append({'key': f'history-{start}', 'title': 'Hiện diện theo lịch sử',
+                           'basis': 'history', 'confidence': round(ratio, 2), 'start': start, 'end': end})
+
+    return candidates
+
 def presence_trials(output):
     seed = 47359
     rng = random.Random(seed)
@@ -213,7 +245,12 @@ def presence_trials(output):
     rows = []
     with sqlite3.connect(':memory:') as db:
         db.row_factory = sqlite3.Row
-        db.executescript(SCHEMA)
+        db.executescript(SCHEMA + """
+CREATE TABLE IF NOT EXISTS presence(
+    source TEXT NOT NULL, slot INTEGER NOT NULL, samples INTEGER NOT NULL, occupied INTEGER NOT NULL,
+    PRIMARY KEY(source, slot)
+);
+""")
         for index in range(8*7):
             midnight = START_OF_WEEK+index*DAY
             planned, actual = classroom_day(midnight, index % 7, rng)
@@ -228,7 +265,7 @@ def presence_trials(output):
                     db.execute('INSERT INTO presence VALUES (?,?,?,?)',
                                ('simulator', slot, SLOT//DT, detected))
                 continue
-            predicted = [(p['start'], p['end']) for p in predictions(db, 'simulator', {}, midnight)]
+            predicted = [(p['start'], p['end']) for p in historical_baseline(db, 'simulator', midnight)]
             for slot in slots:
                 rows.append({
                     'data_origin': SIMULATED, 'seed': seed, 'slot_start': iso(slot),

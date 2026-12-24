@@ -9,7 +9,7 @@ This file tells future agents how to work on this repository and its capstone re
 - **Project:** Group 11 classroom environment monitoring and proactive ventilation system.
   - ESP32 measures temperature/humidity (DHT22), CO₂ (MH-Z19/C8 over UART), and presence (LD2420).
   - Firmware controls the fan relay and alarm LED locally, stores thresholds/schedule in NVS, buffers telemetry offline.
-  - Backend receives MQTT telemetry/ACKs, stores per-room SQLite, predicts occupancy, schedules fan windows, serves REST API.
+  - Backend receives MQTT telemetry/ACKs, stores per-room SQLite, schedules timetable-based fan windows, serves REST API.
   - Dashboard provides live monitoring, history, controls, timetable/fan schedule, lecturer account management.
   - VPS deployment uses Nginx TLS/WSS, Mosquitto auth/ACL, systemd, and install/provision scripts.
 - **Report language:** English (course materials used for planning are English).
@@ -24,7 +24,7 @@ This file tells future agents how to work on this repository and its capstone re
 - **MQTT topics:** `g11/<room>/telemetry`, `g11/<room>/command`, `g11/<room>/ack`, QoS 1, no retain on VPS.
 - **Protocol design:** MQTT over WSS between ESP32 and VPS via Nginx `/mqtt`; backend uses authenticated MQTT over TCP on loopback; dashboard uses HTTPS REST/JSON; ESP32 syncs time via SNTP with HTTPS `Date` header fallback.
 - **Control:** hysteresis thresholds (`temp_on`/`temp_off`, `co2_on`/`co2_off`), local auto/manual mode, schedule windows (max 32), command expiry 5 s with target check and ACK.
-- **Prediction:** timetable in next 24 h + historical presence 30-min slots over 28 days (min 12 samples/slot, ≥2 days, ratio ≥65%); fan lead time 5/10/15 minutes based on conditions.
+- **Planning:** timetable only for the next 24 h, with 5/10/15 minute leads using occupied limits. The 28-day historical planner is retired and retained only as a synthetic evaluation baseline.
 - **Storage:** SQLite per room (`room.sqlite`, `room-<id>.sqlite`), `accounts.sqlite`; 7-day retention; history capped at 600 points; `sample_id` deduplication; buffered samples stored at observed capture time.
 - **Security implemented:** per-device MQTT credentials and ACLs, separate backend credentials, scrypt password hashes, SQLite sessions (8 h), secure cookies on VPS, origin check on mutations, login rate limits, receiver validation, role/room authorization, 5 s command expiry, retention deletion.
 - **Known gaps (be honest in report):** signed OTA/rollback not implemented; full mTLS not implemented; multi-backend/HA not supported; calibrations/7-day live trial may need completion depending on evidence date; some admin-action audit logging/immutable logs may need strengthening.
@@ -124,6 +124,7 @@ Every major chapter should include a course-concept → project decision → evi
 
 ## Defense and dashboard update (24 December 2026)
 
+- `report/Occupancy_and_Ventilation.md` documents the LD2420 input (GPIO32 on the installed node), GPIO23 occupancy LED and three-second hold. The firmware selects occupied or vacant temperature limits with a separate 120 s default vacancy timer. CO₂ demand remains independent. Field tuning is pending.
 - `report/Assignments_and_IoT_Backend.md` relates the nine lab solutions to the implementation and documents the ThingsBoard alternative.
 - Use `report/Group11_Defense.md` for the architecture and code presentation. The group will design slides manually. The earlier PowerPoint and PDF are archival.
 - Appendix G contains local simulator screenshots captured by `evaluation/check_dashboard.py`. Keep their provenance distinct from hardware measurements.

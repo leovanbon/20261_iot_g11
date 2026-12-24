@@ -39,6 +39,13 @@ def validate_reading(room, payload):
             raise ValueError('Invalid control state')
         validate_config(payload.get('config'))
 
+    if any(key in payload for key in ('profile', 'vacancy_remaining_s', 'fan_reason')):
+        remaining = payload.get('vacancy_remaining_s')
+        if (payload.get('profile') not in ('occupied', 'vacant')
+                or payload.get('fan_reason') not in ('idle', 'temperature', 'co2', 'schedule', 'manual')
+                or type(remaining) is not int or not 0 <= remaining <= 1800):
+            raise ValueError('Invalid fan profile')
+
     sample_id = payload.get('sample_id')
     if sample_id is not None and (not isinstance(sample_id, str) or not 1 <= len(sample_id) <= 64):
         raise ValueError('Invalid sample ID')

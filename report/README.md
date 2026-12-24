@@ -6,6 +6,7 @@ environment monitoring and proactive ventilation system.
 | File | Contents |
 |---|---|
 | [IoT_Group11_Report.md](IoT_Group11_Report.md) | The full report: main chapters 1 to 9 plus appendices A to L |
+| [Classroom presence and ventilation](Occupancy_and_Ventilation.md) | Installed LD2420 and LED behavior, dual temperature profiles, timing and hardware test record |
 | [From nine assignments to the IoT backend](Assignments_and_IoT_Backend.md) | Lab solutions, backend design, ThingsBoard trade-offs and a replay demonstration |
 | [Architecture and code walkthrough](Group11_Defense.md) | Current defense outline with 14 sections, source excerpts, Mermaid diagrams, notes and a local demonstration |
 | [Earlier capstone presentation](Group11_Capstone_Presentation.pptx) | 40 slides with speaker notes, including 27 defense slides and 13 technical reference slides |

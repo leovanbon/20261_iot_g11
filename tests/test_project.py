@@ -4,9 +4,9 @@ from urllib.request import build_opener, HTTPCookieProcessor, Request
 from urllib.error import HTTPError
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from common import automatic, DEFAULTS, validate_config
+from common import automatic, DEFAULTS, validate_config, profile_config, FanController
 from backend.access import load_site, password_hash
-from backend.planning import SCHEMA, DAY, SLOT, fan_windows, predictions
+from backend.planning import SCHEMA, DAY, fan_windows, predictions
 
 class Rules(unittest.TestCase):
     def test_hysteresis_and_missing_sensor(self):
@@ -15,6 +15,32 @@ class Rules(unittest.TestCase):
         self.assertFalse(automatic(True,26,650,DEFAULTS))
         self.assertTrue(automatic(True,26,None,DEFAULTS))
         self.assertFalse(automatic(False,26,None,DEFAULTS))
+    def test_occupancy_profiles(self):
+        c = FanController(0)
+        cfg = profile_config(DEFAULTS)
+        for now, seen, temp, ppm, profile, reason in [
+                (0, False, 32, 650, 'occupied', 'temperature'),
+                (116, True, 32, 650, 'occupied', 'temperature'),
+                (235, False, 32, 650, 'occupied', 'temperature'),
+                (236, False, 32, 650, 'vacant', 'idle'),
+                (237, False, 36, 650, 'vacant', 'temperature'),
+                (238, False, 34, 1050, 'vacant', 'co2'),
+                (239, False, 32, None, 'vacant', 'co2'),
+                (240, False, 32, 900, 'vacant', 'co2'),
+                (241, False, 32, 799, 'vacant', 'idle'),
+                (242, True, 32, 650, 'occupied', 'temperature')]:
+            c.update(now, seen, temp, ppm, cfg)
+            self.assertEqual((c.profile, c.output(False)[1]), (profile, reason))
+        self.assertEqual(c.output(True, False), (False, 'manual'))
+        c.update(243, True, 27, 900, cfg)
+        self.assertEqual(c.output(True), (True, 'schedule'))
+        for change in ({'vacant_temp_off': 20}, {'vacant_temp_on': 32},
+                       {'vacancy_seconds': 4}, {'vacancy_seconds': 1801}, {'vacancy_seconds': True}):
+            with self.assertRaises(ValueError):
+                validate_config({**cfg, **change})
+        with self.assertRaises(ValueError):
+            validate_config({**DEFAULTS, 'vacancy_seconds': 120})
+
     def test_bad_threshold(self):
         with self.assertRaises(ValueError): validate_config({**DEFAULTS,'co2_off':1100})
 
@@ -45,14 +71,17 @@ class Rules(unittest.TestCase):
         self.addCleanup(db.close)
         db.row_factory = sqlite3.Row
         db.executescript(SCHEMA)
+        SLOT = 1800
         start = 1800000000 // SLOT * SLOT
+        db.execute('CREATE TABLE presence(source,slot,samples,occupied)')
         for weeks in (1, 2):
             db.execute("INSERT INTO presence VALUES ('simulator', ?, 20, 16)", (start-7*DAY*weeks,))
         now = start-240
         events = predictions(db, 'simulator', {'co2': 1100}, now)
-        self.assertEqual([(item['basis'], item['confidence']) for item in events], [('history', .8)])
-        self.assertEqual(fan_windows(events, now), [[start-900, start]])
+        self.assertEqual(events, [])
         db.execute('INSERT INTO timetable(title,start,end) VALUES (?,?,?)', ('Lớp A', start, start+SLOT))
+        self.assertEqual(fan_windows(predictions(db, 'simulator', {'co2': 1100}, now), now),
+                         [[start-900, start]])
         db.execute("INSERT INTO plan_overrides VALUES ('simulator','class-1',?,NULL,NULL)", (start+SLOT,))
         events = predictions(db, 'simulator', {}, now)
         self.assertEqual([item['basis'] for item in events], ['timetable'])

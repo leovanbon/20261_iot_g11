@@ -9,6 +9,8 @@ constexpr int DHT_PIN = 27;
 constexpr int CO2_RX_PIN = 16;
 constexpr int CO2_TX_PIN = 17;
 constexpr int PRESENCE_PIN = G11_PRESENCE_PIN;
+constexpr int OCCUPANCY_LED_PIN = 23;
+static_assert(PRESENCE_PIN != OCCUPANCY_LED_PIN, "Radar and occupancy LED need separate pins");
 constexpr unsigned long SAMPLE_INTERVAL_MS = 5000;
 constexpr unsigned long CO2_WARMUP_MS = 180000;
 constexpr unsigned long CO2_REPLY_TIMEOUT_MS = 1500;
@@ -107,20 +109,27 @@ void setup() {
   dht.begin();
   co2Serial.begin(9600, SERIAL_8N1, CO2_RX_PIN, CO2_TX_PIN);
   pinMode(PRESENCE_PIN, INPUT_PULLDOWN);
+  pinMode(OCCUPANCY_LED_PIN, OUTPUT);
+  digitalWrite(OCCUPANCY_LED_PIN, LOW);
   Serial.printf("Room monitor: DHT22 GPIO27 | CO2 RX16/TX17 | LD2420 GPIO%d\n", PRESENCE_PIN);
   telemetry::begin();
 }
 
 void loop() {
-  telemetry::poll();
-  control::update();
   const unsigned long now = millis();
-  if (digitalRead(PRESENCE_PIN) == HIGH) {
+  const bool detected = digitalRead(PRESENCE_PIN) == HIGH;
+  control::observeRadar(detected, now);
+  control::update();
+  telemetry::poll();
+  if (detected) {
     occupied = true;
     lastPresenceAt = now;
   } else if (now - lastPresenceAt >= PRESENCE_HOLD_MS) {
     occupied = false;
   }
+  // Start the hold with a dark half-cycle so a dropout is visible immediately.
+  const bool blink = occupied && ((now - lastPresenceAt) / 500UL) % 2;
+  digitalWrite(OCCUPANCY_LED_PIN, detected || blink ? HIGH : LOW);
   if (now - lastSampleAt < SAMPLE_INTERVAL_MS) {
     delay(1);
     return;
@@ -172,5 +181,10 @@ void loop() {
   control::co2 = strcmp(co2Status, "ok") == 0 ? ppm : -1;
   control::sensorError = !isfinite(control::temperature) || !isfinite(control::humidity) || ppm < 0 || outOfRange;
   control::update();
+  Serial.printf("Profile=%s remaining=%lus fan=%s reason=%s temp_on=%.1f temp_off=%.1f\n",
+                control::vacant ? "vacant" : "occupied", (unsigned long)control::remainingSeconds,
+                control::fan ? "on" : "off", control::fanReason(),
+                control::vacant ? control::config.vacantOn : control::config.tempOn,
+                control::vacant ? control::config.vacantOff : control::config.tempOff);
   telemetry::send(occupied, co2Status);
 }

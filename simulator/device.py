@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from common import DEFAULTS, DEVICES, ROOM_ID, alarm, automatic, publish, subscribe, validate_config, validate_schedule
+from common import DEFAULTS, DEVICES, ROOM_ID, alarm, FanController, profile_config, publish, subscribe, validate_schedule
 
 DATA = Path(os.getenv('DATA_DIR', str(Path(__file__).resolve().parents[1]/'data')))
 DATA.mkdir(parents=True, exist_ok=True)
@@ -32,10 +32,11 @@ def save(file, value):
     tmp.replace(file)
 
 lock = threading.Lock()
-config = load(CONFIG_FILE, validate_config, DEFAULTS.copy())
+config = load(CONFIG_FILE, profile_config, profile_config(DEFAULTS))
+controller = FanController(time.monotonic())
 schedule = load(SCHEDULE_FILE, validate_schedule, {'revision': 0, 'windows': []})
 mode = 'auto'
-manual_fan = threshold_fan = occupied = False
+manual_fan = occupied = False
 scenario = 'normal'
 offline_until = 0
 
@@ -46,14 +47,14 @@ def apply(command):
     kind, value = command['type'], command['value']
     if kind == 'mode' and value in ('auto', 'manual'):
         if value != mode:
-            manual_fan = fan_state(time.time())
+            manual_fan = fan_state(time.time())[0]
             mode = value
     elif kind == 'fan' and type(value) is bool:
         if mode != 'manual':
             raise ValueError('Chuyển sang thủ công trước')
         manual_fan = value
     elif kind == 'config':
-        config_value = validate_config(value)
+        config_value = profile_config(value, config)
         save(CONFIG_FILE, config_value)
         config = config_value
     elif kind == 'schedule':
@@ -64,10 +65,12 @@ def apply(command):
                 schedule = schedule_value
         else:
             raise ValueError('Lịch đã cũ')
-    elif kind == 'scenario' and value in ('normal', 'high', 'sensor_error', 'offline', 'occupied', 'empty'):
+    elif kind == 'scenario' and value in ('normal', 'high', 'hot', 'sensor_error', 'offline', 'occupied', 'empty'):
         if value == 'offline':
             offline_until = time.monotonic()+25
         elif value in ('occupied', 'empty'):
+            if occupied or value == 'occupied':
+                controller.last_detection = time.monotonic()
             occupied = value == 'occupied'
         else:
             scenario = value
@@ -107,20 +110,23 @@ def commands():
         time.sleep(2)
 
 def fan_state(now):
-    return manual_fan if mode == 'manual' else threshold_fan or any(
-        start <= now < end for start, end in schedule['windows'])
+    scheduled = any(start <= now < end for start, end in schedule['windows'])
+    return controller.output(scheduled, manual_fan if mode == 'manual' else None)
 
 threading.Thread(target=commands, daemon=True).start()
 while True:
     with lock:
         now = time.time()
         high, error = scenario == 'high', scenario == 'sensor_error'
-        temperature = round((32 if high else 26)+math.sin(now/15)*0.3, 1)
+        temperature = round((32 if high or scenario == 'hot' else 26)+math.sin(now/15)*0.3, 1)
         co2 = None if error else round((1400 if high else 650)+math.sin(now/10)*20)
-        threshold_fan = automatic(threshold_fan, temperature, co2, config)
+        tick = time.monotonic()
+        controller.update(tick, occupied, temperature, co2, config)
+        fan, reason = fan_state(now)
         payload = {**IDENTITY, 'sample_id': uuid.uuid4().hex, 'measured_at': now,
                    'temperature': temperature, 'humidity': 60, 'co2': co2, 'sensor_error': error,
-                   'alarm': alarm(temperature, 60, co2, config), 'mode': mode, 'fan': fan_state(now),
+                   'alarm': alarm(temperature, 60, co2, config), 'mode': mode, 'fan': fan,
+                   'fan_reason': reason, 'profile': controller.profile, 'vacancy_remaining_s': controller.remaining,
                    'config': config, 'scenario': scenario, 'occupied': occupied,
                    'schedule_revision': schedule['revision']}
         online = time.monotonic() >= offline_until

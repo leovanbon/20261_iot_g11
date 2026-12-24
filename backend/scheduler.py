@@ -1,4 +1,4 @@
-"""Synchronize predicted fan windows with each online device."""
+"""Synchronize timetable fan windows with each online device."""
 import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor

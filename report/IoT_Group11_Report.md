@@ -8,7 +8,7 @@
 |---|---|
 | Course | IT4735E, IoT and Applications (SoICT, HUST) |
 | Project | Classroom monitoring and proactive ventilation, per-room deployment |
-| Devices | ESP32, DHT22, CO₂ sensor (MH-Z19/C8), LD2420 mmWave presence radar, fan relay, alarm LED |
+| Devices | ESP32, DHT22, CO₂ sensor (MH-Z19/C8), LD2420 mmWave presence radar, fan relay, alarm LED and green occupancy LED |
 | Server | Ubuntu VPS: Nginx TLS, Mosquitto, Python backend, SQLite |
 | Repository | Group 11 source tree (this repository) |
 | Demo | `python3 run.py` at `http://127.0.0.1:8080`, rooms `room01`, `room02` |
@@ -36,13 +36,14 @@ air exchange. The device is an
 ESP32 with three sensors and a relay. It sends telemetry over MQTT every 5 s,
 executes hysteresis thresholds and a stored schedule in firmware, and buffers
 up to 1,024 samples in RAM during outages. A Python backend stores each room in
-its own SQLite database. It retains raw telemetry for seven days and
-30-minute presence counts for 28 days. Timetable entries and recurring
-occupancy patterns determine the next 24 hours of fan windows. The backend
+its own SQLite database. It retains raw telemetry for seven days. Timetable
+entries determine the next 24 hours of fan windows. The revised ESP32
+firmware switches temperature thresholds after sustained vacancy while
+keeping CO₂ control independent. The backend
 sends each revised schedule to the device over MQTT. Lecturers can monitor and
 control assigned rooms. Managers also set thresholds, edit the timetable and
 manage lecturer accounts. The system ran against a real VPS
-over HTTPS/WSS. Final hardware benchmarks: 20/20 new samples displayed within
+over HTTPS/WSS. Hardware benchmarks recorded before the profile update: 20/20 new samples displayed within
 10 s (median 2.232 s, max 2.262 s capture to screen), 10/10 fan commands
 acknowledged (median 1.448 s), and offline detection at 14.973 s from the last
 received sample against a 15 s target. A 60.35 h field profile recorded 35,107
@@ -128,10 +129,10 @@ Three gaps make the problem measurable rather than anecdotal.
 
 | User | What they need | What the system gives them |
 |---|---|---|
-| Building manager | One view of many rooms, control over thresholds and schedules, account administration | Overview of all rooms with online status, threshold editing per room, timetable and fan window editing, lecturer account creation |
+| Building manager | One view of many rooms, control over thresholds and schedules, account administration | Overview of all rooms with online status, threshold editing per room, timetable editing and schedule inspection, lecturer account creation |
 | Lecturer | Know whether their assigned room is currently healthy, override the fan when needed | Room view limited to their assignments, mode switch and manual fan, recent command status |
 | Facility team (indirect) | Evidence of room conditions after the fact | Seven-day history per room with 600-point charts and retention deletion |
-| Occupants (indirect) | Air that is already fresh when they sit down | Proactive ventilation driven by the timetable and occupancy history |
+| Occupants (indirect) | Air that is already fresh when they sit down | Proactive ventilation driven by the timetable |
 
 The distinction between direct and indirect users matters for the security
 design. Lecturers get only their assigned rooms. The building manager sees
@@ -149,7 +150,7 @@ intention against evidence.
 | Local control survives network loss | Hysteresis thresholds and stored schedule execute on the device without the server |
 | Remote control is safe | Command carries an ID, target device and 5 s expiry; device ACKs applied or rejected |
 | History is retained but bounded | 7 days per room, maximum 600 chart points per query, deduplicated by `sample_id` |
-| Predict the next 24 h occupancy | Timetable plus historical 30-min slots with at least 12 samples per slot, at least 2 days of data, ratio at or above 65 percent |
+| Adapt thermal control to vacancy | Switch after 120 s by default, immediately restore occupied limits on detection and preserve independent CO₂ demand |
 | Pre-ventilate before class | Fan starts 5, 10 or 15 minutes before occupancy depending on current conditions |
 | Display latency | New sample visible on the dashboard within 10 s |
 | Command acknowledgement latency | Fan command ACK within 5 s |
@@ -197,7 +198,7 @@ The report treats these as a model result, not a field measurement.
 
 Chapter 1 defines an IoT system as an object plus connectivity plus data, and
 describes the collect, transfer, analyze, act loop. This project maps onto it
-directly: sensors collect, MQTT transfers, SQLite and prediction analyze, and
+directly: sensors collect, MQTT transfers, SQLite and the scheduler analyze, and
 the fan relay acts. Two Chapter 1 ideas shaped the design more than any other:
 
 - The architecture must justify itself before the parts are chosen. The team
@@ -233,7 +234,7 @@ full tables with verification methods appear in Appendix A.
 | FR9 | Send an ACK (`applied` or `rejected`) for each command processed with a valid ID and matching target | Must |
 | FR10 | Sync fan windows from the backend with a monotonic revision number, max 32 windows | Must |
 | FR11 | Schedule pre-ventilation from the timetable for the next 24 h | Must |
-| FR11a | Fill gaps in the timetable with recurring occupancy patterns | Should |
+| FR11a | Switch temperature profiles after the configured vacancy delay while preserving CO₂ requests | Must |
 | FR12 | Provide live monitoring, fan control, history, thresholds and timetable access by role | Must |
 | FR12a | Allow managers to maintain lecturer accounts in the dashboard | Should |
 | FR13 | Limit manager actions to their buildings and lecturers to their assigned rooms | Must |
@@ -252,7 +253,7 @@ applies in both cases.
 | NFR2b | Confirm the requested fan state in fresh telemetry | 10 of 10 matches during the 12 s observation window after ACK | `evaluation/check_hardware_browser.mjs`, `do-tre-quat-muc-h.json` |
 | NFR3 | Offline detection within 15 s of the last received sample | 15 s to visible status | `evaluation/results/do-tre-offline-thiet-bi-that.json` |
 | NFR4 | Retention and query bounds | 7 days kept, max 600 points per query | `tests/test_receiver.py`, `evaluation/results/ket-qua-chay.json` |
-| NFR5 | Authorisation isolation | Lecturer cannot read or write another room | [room-isolation HTTP test](../tests/test_project.py#L179) |
+| NFR5 | Authorisation isolation | Lecturer cannot read or write another room | [room-isolation HTTP test](../tests/test_project.py#L208) |
 
 The targets trace back to the course acceptance-criterion rule: an alert must
 reach the operator within a stated time, not "quickly". The team fixed 10 s,
@@ -266,7 +267,7 @@ hardware rather than argued about.
 | UC1 Monitor a room | Lecturer or manager | Sign in, choose room, see live values, connection status, alarm | Offline label appears if no sample in 15 s |
 | UC2 Override the fan | Lecturer | Switch to manual, click fan on/off, see command status pending then applied or rejected | Rejected commands show the reason (for example "Switch to manual mode first") |
 | UC3 Change thresholds | Manager | Open the threshold card, edit values, save; command synced to device | Invalid values rejected with 400 |
-| UC4 Schedule a class and its ventilation | Manager | Add or edit a timetable entry, see predicted windows and lead time | Manager can restore an existing exception |
+| UC4 Schedule a class and its ventilation | Manager | Add or edit a timetable entry, see timetable windows and lead time | Manager can restore an existing exception |
 | UC5 Manage lecturer accounts | Manager | Create, edit, disable lecturers, assign rooms | Password change or room change revokes open sessions |
 | UC6 Recover from an outage | System | Device buffers, replays after reconnect, receiver stores replayed samples at capture time | Replay never replaces live state |
 
@@ -289,8 +290,11 @@ Appendix C with annotations about what was built versus reused.
 ```mermaid
 flowchart LR
     subgraph L1["1. Device layer"]
-        S["DHT22 · CO₂ UART · LD2420"] --> E["ESP32 · thresholds · NVS · RAM buffer"]
-        E --> A["Fan relay · alarm LED"]
+        S["DHT22 · CO₂ UART"] --> E["ESP32 · thresholds · NVS · RAM buffer"]
+        R["LD2420 OT2"] -->|GPIO32| E
+        E -->|GPIO26| A["Fan relay"]
+        E -->|GPIO25| AL["Alarm LED"]
+        E -->|GPIO23| OL["Green occupancy LED"]
     end
     subgraph L2["2. Network layer"]
         W["Wi-Fi 2.4 GHz · LAN · Internet"]
@@ -324,11 +328,17 @@ Hop table:
 | Device internal | GPIO and UART | Proprietary sensor frames | DHT22 one-wire, CO₂ UART 9600 8N1, radar digital output |
 | Server internal storage | File I/O | SQL (SQLite) | Single-process backend, per-room files |
 
+The installed radar reports a digital presence signal. The ESP32 drives
+the green indicator locally and transmits a held presence flag. The backend
+uses that flag for monitoring and history. A separate timer on the ESP32
+selects the temperature thresholds. Automatic control combines temperature,
+CO₂ and schedule requests. Manual commands take priority.
+
 ## 3.2 Hardware selection
 
 Selection criteria were connectivity, GPIO/UART availability, power and cost
 (Chapter 2.1). The team chose an ESP32 dev module for the four reasons the
-course lists: Wi-Fi built in, enough pins for three sensors plus two outputs,
+course lists: Wi-Fi built in, enough pins for three sensors plus three outputs,
 5 V/3.3 V power from the classroom, and a low unit price. The alternatives were
 a Raspberry Pi Zero (more capable, but heavier power budget and slower boot
 after outage) and an ESP8266 (cheaper, but fewer pins and no hardware
@@ -378,7 +388,7 @@ nine labs to the implementation and explains this trade-off.
 The design puts decision-making at the edge for the same reasons Chapter 3.4
 argues: the device must keep acting while the network is down, and a 5 s loop
 with three sensors is trivially cheap locally. The cloud keeps history, cross
-room views, prediction and scheduling, which need more memory and more state
+room views and timetable scheduling, which need more memory and more state
 than the ESP32 can hold. The split is explicit:
 
 | Concern | Where | Why |
@@ -386,18 +396,17 @@ than the ESP32 can hold. The split is explicit:
 | Sensor reading, filtering, hysteresis, alarm | Device | Local and immediate, survives network loss |
 | Schedule execution | Device | Loaded from NVS, runs without the server |
 | Offline buffering | Device RAM, 1,024 samples | About 85 minutes of 5 s samples |
-| History, retention, prediction | Server | Needs durable storage and a richer model |
+| History, retention, scheduling | Server | Needs durable storage and a richer model |
 | Timetable editing, accounts | Server | Multi-user concern |
 
 ## 3.5 Data design
 
 Storage is one SQLite file per room (`room.sqlite` for `room01`, `room-<id>.sqlite`
 for any other room) plus `accounts.sqlite` for sessions and lecturer accounts.
-The seven-day limit applies to raw readings. A separate `presence` table
-retains counts of total and occupied samples per source and half-hour slot
-for 28 days. The planner can therefore compare the same weekday across weeks
-without retaining a month of raw sensor readings. Both cleanup routines run
-on writes. The full schema and the index-to-query mapping are in Appendix E. The two
+Raw readings, including presence, expire after seven days. The revised
+planner no longer creates or writes the old half-hour presence table.
+During upgrades, legacy counts age out on a 28-day rolling basis as
+readings arrive. The full schema and the index-to-query mapping are in Appendix E. The two
 decisions that dominate the design are these:
 
 - Time is stored as Unix seconds in UTC, and the receiver derives an
@@ -477,13 +486,21 @@ Key implementation points:
   always current.
 - Warm-up: the first 180 s after boot report `co2_status: warmup` with
   `co2: null`, because NDIR modules need to reach thermal stability.
-- Presence: the LD2420 output is read on a pin with a 3 s hold in firmware.
-  The physical sample used `G11_PRESENCE_PIN 32` rather than the default 33,
-  which is documented in Appendix D.
-- Control: `control::update()` runs the hysteresis (`temp_on`/`temp_off`,
-  `co2_on`/`co2_off`), the alarm, the stored schedule and the manual mode,
-  then drives the relay and LED. This runs every loop iteration, not only on
-  new samples, so a command takes effect immediately.
+- Presence. The [main loop](../firmware/sensor_console/sensor_console.ino#L118)
+  reads LD2420 OT2 on GPIO32 on the installed sample (default GPIO33).
+  GPIO23 stays high while OT2 is high. After detection drops, the LED starts
+  a dark half-cycle and toggles every 500 ms during the three-second hold.
+  A new detection immediately restores steady light. If the hold expires,
+  the LED goes dark and `occupied` becomes false. The five-second telemetry
+  interval can miss an entire hold cycle.
+- Control. Temperature and CO₂ latch independently. A missing input preserves
+  only its own request. The occupied temperature profile applies at startup
+  and on detection. The vacant profile applies after 120 s without OT2 HIGH
+  by default. A manager can choose 5 to 1800 seconds. Factory ON/OFF pairs
+  are 30/28 °C and 35/33 °C. Upgrades preserve the stored occupied pair.
+  The two profiles share CO₂ limits (default 1,000/800 ppm). A saved window
+  can also request the fan. Only the manual request applies in manual mode.
+  The alarm operates separately. See the [controller guide](Occupancy_and_Ventilation.md).
 - Commands: a FreeRTOS queue of size 4 holds incoming command JSON. Each
   command is parsed with cJSON, checked against the device ID and an
   `expires_at` within 15 s of the current clock, applied, and acknowledged
@@ -515,14 +532,11 @@ loopback.
   removing rows older than 7 days. The unique index
   `readings(source, sample_id)` rejects duplicates. The `latest` query picks
   the newest live (non-buffered) sample.
-- Planning uses a rule-based heuristic. Timetable entries take precedence.
-  For each uncovered half-hour, the planner compares the same weekday and
-  local time over the previous 28 days. Each qualifying day contributes its
-  occupied fraction from at least 12 samples. The mean must reach 65 percent
-  across at least two qualifying days. The displayed percentage is a historical
-  rate, not a calibrated probability. Until enough observations exist, only
-  timetable entries generate windows. Local threshold control remains active
-  in automatic mode. Lead times are 5, 10 or 15 minutes.
+- Planning reads classes in the next 24 hours. The lead is 15 minutes
+  above either occupied ON threshold, 10 minutes above either OFF threshold
+  otherwise, and 5 minutes in the remaining cases. Recurring occupancy
+  estimates were retired on 24 December. The `predictions` API field name
+  remains for compatibility and now contains timetable entries only.
 - Scheduler: every 2 s per room, computes windows, merges overlapping
   intervals, and sends a schedule command with a revision larger than what
   the device reported. It skips the send when the device already reported the
@@ -541,12 +555,11 @@ Source: `web/index.html`, `web/app.js`, `web/style.css`. Pure HTML, CSS and
 JavaScript, in Vietnamese. The dashboard groups the room workflow into four views.
 
 - **Overview** shows readings, presence, alerts, fan controls and command
-  results. The interface shows manual priority or observed threshold crossings.
-  When the relay is on below both start thresholds, the device may be following
-  a saved schedule or holding its previous state through hysteresis. Telemetry
-  does not identify which rule is active. Offline readings show no live reason.
+  results. Updated firmware reports the active temperature pair through
+  `profile` and `config`, the remaining vacancy delay and one primary fan
+  reason. Older devices retain the single-profile interface.
 - **History** loads charts on demand with 1, 6, 24 and 168 hour ranges.
-- **Schedule** shows predicted windows and lets managers edit classes and
+- **Schedule** shows timetable windows and lets managers edit classes and
   restore existing exceptions. Custom windows and cancellation remain available
   through the manager API for compatibility.
 - **Settings** groups thresholds, account management and a collapsed test
@@ -618,7 +631,7 @@ sequenceDiagram
     participant B as Broker
     participant ESP as ESP32
     loop every 2 s per online room
-        S->>DB: predictions + fan windows
+        S->>DB: classes + fan windows
         S->>DB: latest schedule command + device revision
         alt windows equal and revision matches
             Note over S: skip publish
@@ -685,7 +698,7 @@ plan and reproducible results.
 
 | Level | What is tested | How | Evidence |
 |---|---|---|---|
-| Unit | Threshold and hysteresis rules, prediction, scrypt and session logic | Python unittest, isolated inputs | `tests/test_project.py`, `tests/test_access.py` |
+| Unit | Threshold and hysteresis rules, timetable, scrypt and session logic | Python unittest, isolated inputs | `tests/test_project.py`, `tests/test_access.py` |
 | Integration | Receiver validation, deduplication, replay timing, end-to-end HTTP flows, schedule sync | Python unittest with in-process broker commands and temporary SQLite | `tests/test_receiver.py`, `tests/test_project.py` |
 | Adverse and field | Latency on real hardware and browser, offline detection, malformed payloads, 7-day load, broker outage | Scripts in `evaluation/`, results in `evaluation/results/` | Files listed below |
 
@@ -695,16 +708,27 @@ The full unit plus integration suite passes on this machine:
 python3 -m unittest discover -s tests -v
 ```
 
-Recorded run: 17 tests, all passed, 81.974 s wall time.
+The original run passed 17 tests in 81.974 s. On 24 December the expanded suite passed 21 tests in 84.319 s, including
+host tests for C++ profile selection and settings migration. The browser
+test separately exercised heat-only arrival and vacancy in the simulator.
+
+The [post-upload live sample](../evaluation/results/occupancy-profile-20261224.json)
+records five room01 readings in automatic mode during CO₂ warm-up. The node
+reported the occupied profile and an idle relay. The operator's stored
+26/24 °C pair survived the upgrade. The vacant pair was 35/33 °C with a
+120-second timer. These observations confirm configuration and connectivity.
+The physical vacancy transition and airflow remain unverified.
 
 ## 5.2 Unit and integration results
 
 | Test | What it proves |
 |---|---|
-| `test_hysteresis_and_missing_sensor` | Fan turns on above `temp_on` or `co2_on`, turns off only when both are below the off thresholds, and a missing CO₂ reading does not force the fan off while temperature alone can turn it on |
+| `test_hysteresis_and_missing_sensor` | Reproduces the retired single-latch benchmark baseline |
+| `test_control_and_upgrade` | Checks C++ profile changes, manual priority, schedule execution and legacy NVS migration using hardware stubs |
+| `test_occupancy_profiles` | Checks Python demand hysteresis, vacancy timing, re-entry and configuration validation |
 | `test_bad_threshold` | Invalid threshold pairs are rejected (`temp_off >= temp_on`, `co2_off >= co2_on`) |
 | `test_manager_scope_across_buildings` | Managers see all rooms in their buildings, lecturers only their assigned rooms |
-| `test_prediction_and_hysteresis_with_independent_input` | Prediction returns history-only candidates when no class is scheduled, and lead time depends on current thresholds |
+| `test_prediction_and_hysteresis_with_independent_input` | Legacy counts cannot generate windows without a class. The timetable and cancellation still control windows. |
 | `test_managed_account_http` | Lecturer account creation, editing, disabling, and session revocation through HTTP |
 | `test_full_flow` | End-to-end: scenario command, threshold behaviour, manual mode, sensor error, invalid config, config sync, history queries with bad ranges, offline and recovery |
 | `test_permissions_and_room_isolation` | Anonymous requests get 401, lecturer cannot touch another room, config requires manager, logout invalidates the session |
@@ -825,17 +849,18 @@ semester: what happens with many class sizes, and how does pre-ventilation
 compare with threshold-only control. All synthetic numbers below are labelled
 `data_origin: synthetic` in the source files.
 
-### Presence prediction (synthetic, 8 weeks, 336 slots)
+### Archived presence comparison (synthetic, 8 weeks, 336 slots)
 
 | Method | Accuracy | Precision | Recall | F1 |
 |---|---|---|---|---|
 | Timetable only | 0.9256 | 0.8077 | 0.8630 | 0.8344 |
 | Timetable + history | 0.9494 | 0.8256 | 0.9726 | 0.8931 |
 
-Source: `evaluation/results/du-doan-hien-dien-kiem-tra.csv`. Adding history
-moves recall from 0.8630 to 0.9726 with a small precision cost, which is the
-behaviour the design intended: history catches the classes the timetable
-missed.
+Source: `evaluation/results/du-doan-hien-dien-kiem-tra.csv`. The retired
+history model improved simulated recall at a small precision cost. These
+numbers do not establish classroom prediction accuracy. The current planner
+uses only the timetable. The original ventilation and outage studies below
+also predate dual profiles and cannot establish their energy benefit.
 
 ### Storage load (synthetic 7 days)
 
@@ -927,6 +952,12 @@ A physical observer confirmed in that session that the fan spins when the
 API sends On and stops when it sends Off. The blade start time was not
 measured with a stopwatch, which is stated here as a measurement gap.
 
+The green occupancy indicator was added after this benchmark. The recorded
+gate and hold describe that earlier test. They do not establish the current
+radar configuration, detection radius or seated-occupant reliability. See
+[the hardware test protocol](Occupancy_and_Ventilation.md#4-hardware-test-protocol)
+for the pending measurements.
+
 ## 5.8 What failed and how it was diagnosed
 
 A short list of the most instructive faults, with the full log in Appendix H.
@@ -965,7 +996,7 @@ A short list of the most instructive faults, with the full log in Appendix H.
 | Local control survives network loss | Thresholds and schedule execute offline | Met (model and short hardware outage) | `kich-ban-offline-10-phut.csv`, 27 s broker replay |
 | Remote control safe | ID, target, 5 s expiry, ACK | Met | `telemetry.h`, `receiver.py`, NFR2 results |
 | NFR4 History bounded | 7 days, 600 points | Met | `storage.py`, `test_reopens_legacy_database_and_limits_history_points` |
-| Prediction | 24 h, timetable plus history | Met on synthetic data, not field-validated | `du-doan-hien-dien-kiem-tra.csv` |
+| Vacancy profiles | Timer and independent requests | Verified in host and browser tests. Physical coverage pending. | `tests/test_firmware_control.py`, `evaluation/check_dashboard.py` |
 | Pre-ventilation | 5/10/15 min lead | Met on synthetic data | `ket-qua-thong-gio.csv` |
 | NFR1 display latency | 10 s | Met (20/20) | `benchmark-cuoi-ky.csv` |
 | NFR2a command ACK | 5 s | Met (10/10) | `benchmark-cuoi-ky.csv` |
@@ -996,6 +1027,7 @@ A short list of the most instructive faults, with the full log in Appendix H.
 | No mutual TLS on the device hop | Device identity rests on username and password | Add client certificates |
 | Single VPS, single backend process | No failover | Document restart recovery; HA is future work |
 | 7-day continuous live trial not completed | Field evidence includes a 60.35 h profile with gaps and a separate 45 h continuous delivery interval | Run the full 7-day trial |
+| Intermittent LD2420 detection reported | Prolonged missed presence can select vacant limits too soon | Compare timed OT2 transitions with independently observed occupancy (Appendix H.11) |
 | No ground-truth presence labels | Presence accuracy is synthetic only | Label a recorded session manually |
 | No sensor calibration reference | Absolute CO₂ values are approximate | Cross-check with a reference meter |
 | Admin action audit logging incomplete | Manager actions are not logged in an immutable store | Add an audit table |
@@ -1024,7 +1056,11 @@ so the table states both.
 | Alarm LED, resistors, wires, cable | 60,000 |
 | Enclosure and mounting | 50,000 |
 | 5 V power supply | 60,000 |
-| Total hardware CapEx | 845,000 |
+| Green occupancy LED and series resistor | Price pending |
+| Hardware subtotal before occupancy indicator | 845,000 |
+
+The cost scenarios below retain the original estimate. Add the verified
+indicator cost per node when updating the bill of materials.
 
 The VPS and the dashboard are software CapEx of zero for this project because
 the team uses free tiers and open-source components, but the operations cost
@@ -1097,14 +1133,14 @@ The group built and deployed a four-layer IoT system for classroom
 environment monitoring and proactive ventilation. The system measures four
 quantities per room every 5 s, keeps the fan under local control that
 survives network loss, protects remote control with IDs, targets and expiry,
-deduplicates telemetry, stores seven days of history per room, predicts
-occupancy from the timetable plus history, and pre-ventilates before class.
+deduplicates telemetry, stores seven days of history per room and plans
+pre-ventilation from the timetable.
 The device, backend and dashboard were all built by the group, and the
 deployment was automated with a two-step script on a real VPS.
 
 The measured evidence supports the three headline non-functional targets.
-Simulated models support the prediction and ventilation claims, and the
-report labels them as models rather than field measurements.
+The archived simulation compares planning policies. The revised vacancy
+timer still needs independent classroom validation.
 
 ## 7.2 Individual and team learning statements
 
@@ -1115,7 +1151,7 @@ generic list.
 - Device lead: TO FILL. Expected topics: sensor selection criteria, hysteresis
   tuning, radar hold time, UART framing, NVS persistence.
 - Backend lead: TO FILL. Expected topics: SQLite schema and indexes, dedup
-  with QoS 1, prediction windows, scheduler idempotence.
+  with QoS 1, timetable windows, scheduler idempotence.
 - Interface lead: TO FILL. Expected topics: charting 600 points, polling
   cycles, accessibility, Vietnamese UI.
 - Deployment and security lead: TO FILL. Expected topics: Nginx TLS, Mosquitto
@@ -1123,8 +1159,14 @@ generic list.
 
 ## 7.3 Roadmap
 
+The [occupancy controller](Occupancy_and_Ventilation.md#3-occupancy-aware-controller)
+uses a 120 s default vacancy delay. Compare it against 300 s using the same
+seated-occupant traces before selecting a deployment-specific setting.
+
 | Item | Priority | Rationale |
 |---|---|---|
+| Measure radar dropouts | High | Establish seated coverage and false detections with the fan on and off before using presence to change fan settings |
+| Evaluate occupancy-dependent control | High | Measure empty-room fan runtime and false vacancies under identical timetable windows. |
 | Signed OTA and rollback | High | Removes the largest security gap; enables safe firmware updates without physical access |
 | Mutual TLS on the device hop | High | Strengthens device identity beyond credentials |
 | Complete the 7-day continuous trial | High | Converts modelled reliability into measured reliability |
@@ -1256,7 +1298,7 @@ the summary; this appendix is the acceptance reference.
 | FR9 | Acknowledge processed commands with a valid ID and matching target | Compare the returned ID and application status with the request | `telemetry.h::pollCommand`, fan trials in `benchmark-cuoi-ky.csv` |
 | FR10 | Sync fan windows with a monotonic revision, max 32 windows | Edit a timetable, observe a schedule command with a higher revision; add 33 windows and confirm the limit | `tests/test_project.py::test_schedule_edit_execute_cancel_restore_and_delete` |
 | FR11 | Plan from classes in the next 24 h | POST a timetable entry and GET `/api/plan`; confirm the window appears | `tests/test_project.py::test_prediction_and_hysteresis_with_independent_input` |
-| FR11a | Use history in uncovered slots | Compare predicted slots with synthetic labels | `evaluation/results/du-doan-hien-dien-kiem-tra.csv` |
+| FR11a | Occupancy-dependent thermal control | Exercise detection, timeout, re-entry, missing CO₂ and schedule priority | `tests/test_firmware_control.py`, `tests/test_project.py::test_occupancy_profiles` |
 | FR12 | Dashboard monitoring, control, history, thresholds and timetable | Run the simulator browser test and Appendix G walkthrough | `evaluation/check_dashboard.py` |
 | FR12a | Manage lecturer accounts | Verify manager operations and session revocation | `tests/test_project.py::test_managed_account_http` |
 | FR13 | Manager per building, lecturer per room | Try to access another room as a lecturer; expect 403 | `tests/test_project.py::test_permissions_and_room_isolation` |
@@ -1266,12 +1308,12 @@ the summary; this appendix is the acceptance reference.
 
 | ID | Requirement | Target | Verification method | Evidence | Code references |
 |---|---|---|---|---|---|
-| NFR1 | New sample visible on the dashboard within 10 s | 10 s, 20/20 | Browser automation measures capture to DOM | `benchmark-cuoi-ky.csv` NFR1: 20/20, max 2.262 s | [Dashboard rendering](../web/app.js#L113), [display test](../evaluation/check_hardware_browser.mjs#L106) |
-| NFR2a | Display command ACK within 5 s | 5 s, 10/10 | Browser automation measures click to label | `benchmark-cuoi-ky.csv` NFR2: 10/10, max 2.396 s | [Firmware ACK](../firmware/sensor_console/telemetry.h#L257), [backend ACK update](../backend/storage.py#L78), [command test](../evaluation/check_hardware_browser.mjs#L221) |
+| NFR1 | New sample visible on the dashboard within 10 s | 10 s, 20/20 | Browser automation measures capture to DOM | `benchmark-cuoi-ky.csv` NFR1: 20/20, max 2.262 s | [Dashboard rendering](../web/app.js#L124), [display test](../evaluation/check_hardware_browser.mjs#L106) |
+| NFR2a | Display command ACK within 5 s | 5 s, 10/10 | Browser automation measures click to label | `benchmark-cuoi-ky.csv` NFR2: 10/10, max 2.396 s | [Firmware ACK](../firmware/sensor_console/telemetry.h#L272), [backend ACK update](../backend/storage.py#L83), [command test](../evaluation/check_hardware_browser.mjs#L221) |
 | NFR2b | Verify fresh telemetry after ACK | 10/10 matches | Observe a changed sample ID and requested fan value for up to 12 s | `do-tre-quat-muc-h.json` | `evaluation/check_hardware_browser.mjs` |
-| NFR3 | Offline detection within 15 s | 15 s | Browser automation measures last received to offline shown | `do-tre-offline-thiet-bi-that.json`: 14.973 s | [Online check](../backend/storage.py#L30), [dashboard refresh timer](../web/app.js#L216), [offline test](../evaluation/check_hardware_browser.mjs#L166) |
-| NFR4 | Retention 7 days, history max 600 points | 7 days, 600 | Storage tests and synthetic 7-day load | `tests/test_receiver.py`, `ket-qua-chay.json` | [Retention deletion](../backend/storage.py#L74), [history sampling](../backend/storage.py#L111), [history test](../tests/test_receiver.py#L111) |
-| NFR5 | Authorisation isolation between rooms | No cross-room access | HTTP tests attempt cross-room operations | [room-isolation HTTP test](../tests/test_project.py#L179) | [Room selection](../backend/server.py#L73), [command access check](../backend/server.py#L191) |
+| NFR3 | Offline detection within 15 s | 15 s | Browser automation measures last received to offline shown | `do-tre-offline-thiet-bi-that.json`: 14.973 s | [Online check](../backend/storage.py#L30), [dashboard refresh timer](../web/app.js#L242), [offline test](../evaluation/check_hardware_browser.mjs#L166) |
+| NFR4 | Retention 7 days, history max 600 points | 7 days, 600 | Storage tests and synthetic 7-day load | `tests/test_receiver.py`, `ket-qua-chay.json` | [Retention deletion](../backend/storage.py#L74), [history sampling](../backend/storage.py#L111), [history test](../tests/test_receiver.py#L120) |
+| NFR5 | Authorisation isolation between rooms | No cross-room access | HTTP tests attempt cross-room operations | [room-isolation HTTP test](../tests/test_project.py#L208) | [Room selection](../backend/server.py#L73), [command access check](../backend/server.py#L191) |
 
 ## A.3 Use cases (full)
 
@@ -1280,7 +1322,7 @@ the summary; this appendix is the acceptance reference.
 | UC1 Monitor a room | User signed in, room assigned | Open the room, see live metrics, online status, alarm state | None | Offline label after 15 s without samples |
 | UC2 Override the fan | Room online and in firmware mode | Switch to manual, click fan on/off, see pending then applied | Fan state matches | Command rejected if not in manual mode |
 | UC3 Change thresholds | Manager role | Open threshold card, edit, save | Command queued, device applies | Invalid values return 400 |
-| UC4 Schedule a class | Manager role | Add timetable entry, see prediction and lead time | Windows synced | Restore an existing exception |
+| UC4 Schedule a class | Manager role | Add timetable entry, see fan window and lead time | Windows synced | Restore an existing exception |
 | UC5 Manage lecturer accounts | Manager role | Create, edit, disable, assign rooms | Account updated, sessions revoked | Password shorter than 12 characters rejected |
 | UC6 Recover from an outage | Device buffering | Reconnect, replay buffered samples | History stays aligned to capture time | Samples older than 7 days are dropped |
 
@@ -1291,17 +1333,18 @@ decisive spec column records the property that drove the choice.
 
 | Component | Decisive specification | Qty | Unit price | Line total | Reason for choice |
 |---|---|---|---|---|---|
-| ESP32 Dev Module | Wi-Fi 2.4 GHz, 34 GPIO, 3.3 V, USB 5 V | 1 | 120,000 | 120,000 | Built-in Wi-Fi, enough pins for three sensors and two outputs, mature Arduino core |
+| ESP32 Dev Module | Wi-Fi 2.4 GHz, 34 GPIO, 3.3 V, USB 5 V | 1 | 120,000 | 120,000 | Built-in Wi-Fi, enough pins for three sensors and three outputs, mature Arduino core |
 | DHT22 | -40 to 80 °C, 0 to 100 percent RH, one-wire | 1 | 90,000 | 90,000 | Cheap, adequate resolution, single GPIO |
 | CO₂ module MH-Z19 or C8 | 0 to 5,000 ppm, UART 9600 8N1, 180 s warm-up | 1 | 320,000 | 320,000 | Direct CO₂ measurement, the quantity that drives the problem |
 | LD2420 mmWave radar | Digital presence output with configurable gate and hold | 1 | 110,000 | 110,000 | Presence without images, privacy friendly, works through clothing |
 | Relay module | Opto-isolated, 5 V coil, NO contact, configurable trigger level | 1 | 35,000 | 35,000 | Standard fan control, simple state model |
 | Alarm LED | 5 mm LED, 330 ohm resistor | 1 | 10,000 | 10,000 | Visible alarm in the room |
+| Green occupancy LED | GPIO23, 220 to 330 ohm series resistor | 1 set | Pending | Pending | Shows detection and the software hold locally |
 | Dupont wires, protoboard | Mixed lengths | 1 set | 30,000 | 30,000 | Wiring |
 | Enclosure and mounting | Printed or ABS box, wall mount | 1 | 50,000 | 50,000 | Field installation |
 | 5 V 2 A power supply | Wall adapter, USB or barrel | 1 | 60,000 | 60,000 | Device power |
 | Micro USB cable | Data capable | 1 | 20,000 | 20,000 | Firmware flashing |
-| **Total hardware CapEx per room** | | | | **845,000** | |
+| **Hardware subtotal before occupancy indicator** | | | | **845,000** | |
 | VPS Ubuntu (existing) | 1 vCPU, 1 GB RAM, 25 GB SSD | 1 | 0 (project) | 0 | Software CapEx only; the rental appears in OpEx |
 | Ubuntu, Nginx, Mosquitto, Python | Ubuntu 24.04, Nginx, Mosquitto 2.x, Python 3.10+ | 1 | 0 (open source) | 0 | Free and reproducible |
 
@@ -1316,9 +1359,10 @@ flowchart TB
         direction LR
         S1["DHT22 (built-in library, Adafruit)"] --- E1["ESP32 (built firmware)"]
         S2["CO₂ UART module (built parser)"] --- E1
-        S3["LD2420 (digital input)"] --- E1
-        E1 --- A1["Relay module (built logic)"]
-        E1 --- A2["Alarm LED"]
+        S3["LD2420 OT2"] -->|GPIO32| E1
+        E1 -->|GPIO26| A1["Relay module (built logic)"]
+        E1 -->|GPIO25| A2["Alarm LED"]
+        E1 -->|GPIO23| A3["Green occupancy LED"]
     end
     subgraph L2["Layer 2: network (existing infrastructure)"]
         W["Wi-Fi 2.4 GHz AP<br/>Internet"]
@@ -1367,8 +1411,9 @@ default differs in two places, so both rows are listed.
 | Relay control | GPIO26, active LOW | GPIO26, active HIGH (`G11_RELAY_ACTIVE_HIGH 1`) | Relay module triggers on HIGH |
 | Relay contact | Normally open | Normally open | Verified in `ket-qua-kiem-tra-mach-cuoi-ky.json` |
 | Alarm LED | GPIO25 | GPIO25 | Digital output, 330 ohm series resistor |
+| Green occupancy LED | GPIO23 | GPIO23 | Active high, 220 to 330 ohm series resistor. Visual verification pending. |
 
-Wiring diagram (as installed in the real sample):
+Wiring diagram (including the occupancy indicator):
 
 ```mermaid
 flowchart LR
@@ -1379,6 +1424,7 @@ flowchart LR
         P32["GPIO32"]
         P26["GPIO26"]
         P25["GPIO25"]
+        P23["GPIO23"]
         G["GND"]
         V3["3V3"]
         V5["5V"]
@@ -1399,6 +1445,8 @@ flowchart LR
     RELAY --- FAN["Classroom fan"]
     LED1["Alarm LED<br/>+ 330 ohm"] --- P25
     LED1 --- G
+    P23 --- LED2["Green occupancy LED + series resistor"]
+    LED2 --- G
 ```
 
 Photographs of the installed sample are not stored in this repository and
@@ -1446,16 +1494,9 @@ CREATE TABLE IF NOT EXISTS timetable(
     start INTEGER NOT NULL, -- Unix seconds, UTC
     end INTEGER NOT NULL
 );
-CREATE TABLE IF NOT EXISTS presence(
-    source TEXT NOT NULL,
-    slot INTEGER NOT NULL,  -- Unix seconds at a 30-min boundary
-    samples INTEGER NOT NULL,
-    occupied INTEGER NOT NULL,
-    PRIMARY KEY(source, slot)
-);
 CREATE TABLE IF NOT EXISTS plan_overrides(
     source TEXT NOT NULL,
-    key TEXT NOT NULL,      -- class-<id> or history-<slot>
+    key TEXT NOT NULL,      -- class-<id>
     expires INTEGER NOT NULL,
     start INTEGER,          -- NULL means cancelled
     end INTEGER,
@@ -1503,7 +1544,6 @@ CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires);
 | `readings(source, device_id, received)` | `/api/state` latest reading, receiver filtering | Picks the newest live sample for a room |
 | `readings(source, sample_id)` (unique) | Deduplication on insert | Rejects a QoS 1 duplicate without a table scan |
 | `readings(coalesce(observed, received))` | `/api/history` range scan | Makes history bounded by capture time |
-| `presence(source, slot)` (primary key) | Historical occupancy ratios | Direct lookup per slot |
 | `sessions(token_hash)` (primary key) | Cookie authentication | One indexed lookup per request |
 | `sessions(username)`, `sessions(expires)` | Revocation and expiry cleanup | Deletes stale sessions efficiently |
 
@@ -1522,7 +1562,7 @@ most 4,096 bytes and an `Origin` header matching the public origin on the VPS.
 | GET | `/api/rooms` | none | 200 overview | 401 | signed in |
 | GET | `/api/state` | `room` | 200 state, commands | 401, 403 | signed in with room access |
 | GET | `/api/history` | `hours` or `start`, `end`, `room` | 200 samples array | 401, 403, 400 | signed in with room access |
-| GET | `/api/plan` | `room` | 200 timetable, predictions, windows, sync | 401, 403 | signed in with room access |
+| GET | `/api/plan` | `room` | 200 timetable, class entries in `predictions`, windows, sync | 401, 403 | signed in with room access |
 | POST | `/api/commands` | JSON `{type, value}` | 202 `{id, status: pending}` | 401, 403, 400, 409, 503 | signed in with room access; `config` and `scenario` need manager |
 | GET | `/api/accounts` | none | 200 rooms and lecturer accounts | 401, 403 | manager |
 | POST | `/api/accounts` | JSON lecturer payload | 201 account | 400, 403, 409 | manager |
@@ -1576,6 +1616,11 @@ Figure G.7. Manager settings for control and alarms.
 ![Lecturer administration in the demo building](screens/accounts.png)
 
 Figure G.8. Lecturer administration in the demo building.
+
+The revised simulator includes a heat-only scenario. To isolate occupancy,
+use automatic mode with no active window and set the simulator delay to
+five seconds. At 32 °C and low CO₂, compare the occupied and vacant fan
+states, then restore the normal scenario and the 120 s setting.
 
 ## G.2 Demo script
 
@@ -1727,6 +1772,18 @@ from the evidence files.
 | Lesson | Idempotency must protect secrets, not just files. |
 | Course concept | Chapter 4.4 key protection. |
 
+## H.11 Intermittent presence while the classroom is occupied
+
+| Field | Detail |
+|---|---|
+| Observation | The operator reported inconsistent detection while people were present. No independently labelled trace is available. |
+| Impact | Brief LOW intervals may escape the dashboard sampling cycle. Longer gaps may cause a false vacancy after the configured delay. |
+| Diagnosis | Open. Compare seating position, stillness, enclosure and fan operation. The digital output alone cannot distinguish vacancy from all hardware faults. |
+| Change made | The GPIO23 LED distinguishes direct detection, the three-second hold and clearance. Visual verification remains pending. |
+| Next test | Record arrival, seated dropouts, departure and empty-room false detections using the [trial record](Occupancy_and_Ventilation.md#4-hardware-test-protocol). |
+| Lesson | Measure the sensor's behavior before coupling the signal to a physical control decision. |
+| Course concept | Chapter 2.1 sensor selection and Chapter 2.5 edge processing. |
+
 # Appendix I: Trial operation log
 
 The course asks for a seven-day continuous trial with three reliability
@@ -1785,7 +1842,7 @@ nominal 5 s sampling periods.
 2. Sort by receipt time and split the series wherever adjacent receipts are more than 15 s apart. For each interval subtract the first receipt time from the last. Select the longest interval in the retained data.
 3. Count its rows, validate each `sample_id` against the firmware format of eight hexadecimal boot digits, a hyphen and eight hexadecimal sequence digits, and count distinct boot prefixes. Verify that every row has a valid ID, exactly one boot prefix appears, and the interval lasts at least 86,400 s.
 
-The ESP32 generates the boot prefix at startup and publishes it with each sample's sequence number. The receiver assigns an observation timestamp to buffered or sufficiently delayed telemetry. The trial query selects rows with a null observation timestamp, splits on receipt gaps and counts boot prefixes in the longest interval. [Firmware startup](../firmware/sensor_console/telemetry.h#L133), [sample format](../firmware/sensor_console/telemetry.h#L298), [receiver timing rule](../backend/receiver.py#L49), [trial query](../evaluation/live_receipt_run.sql#L2).
+The ESP32 generates the boot prefix at startup and publishes it with each sample's sequence number. The receiver assigns an observation timestamp to buffered or sufficiently delayed telemetry. The trial query selects rows with a null observation timestamp, splits on receipt gaps and counts boot prefixes in the longest interval. [Firmware startup](../firmware/sensor_console/telemetry.h#L133), [sample format](../firmware/sensor_console/telemetry.h#L313), [receiver timing rule](../backend/receiver.py#L56), [trial query](../evaluation/live_receipt_run.sql#L2).
 
 | First live receipt (UTC+7) | Last live receipt (UTC+7) | Duration | Live rows with valid IDs | Boot IDs | Largest internal gap |
 |---|---|---|---|---|---|
@@ -1833,10 +1890,10 @@ The manual intervention count is the number of times a person acts to restore or
 
 | Event | How to count it | Code evidence |
 |---|---|---|
-| Wi-Fi reconnects and the ESP32 resumes publishing queued samples | Zero manual interventions when recovery is automatic | [Wi-Fi auto-reconnect](../firmware/sensor_console/telemetry.h#L143), [MQTT retry and replay](../firmware/sensor_console/telemetry.h#L326) |
+| Wi-Fi reconnects and the ESP32 resumes publishing queued samples | Zero manual interventions when recovery is automatic | [Wi-Fi auto-reconnect](../firmware/sensor_console/telemetry.h#L143), [MQTT retry and replay](../firmware/sensor_console/telemetry.h#L345) |
 | systemd restarts a failed backend or broker | Zero when systemd performs the restart automatically | [Backend restart policy](../deploy/ubuntu/iot-g11.service#L27), [broker restart policy](../deploy/ubuntu/iot-g11-mqtt.service#L11) |
 | A person issues a dashboard command | Count it only if the operator records that it was a recovery action. Routine fan changes and scheduled tests serve other purposes. | [HTTP handler passes the account name](../backend/server.py#L257), [command record stores the actor and creation time](../backend/commands.py#L11) |
-| A person power-cycles or reflashes the ESP32 to recover service | Count one documented recovery action. A new boot ID alone gives neither the cause nor the actor. | [Boot ID generation](../firmware/sensor_console/telemetry.h#L134), [telemetry record](../firmware/sensor_console/telemetry.h#L298) |
+| A person power-cycles or reflashes the ESP32 to recover service | Count one documented recovery action. A new boot ID alone gives neither the cause nor the actor. | [Boot ID generation](../firmware/sensor_console/telemetry.h#L134), [telemetry record](../firmware/sensor_console/telemetry.h#L313) |
 
 The project has no dedicated intervention counter. To measure it during the seven-day trial, record the timestamp, operator, action and reason for each recovery in the operations log. Count the documented actions within the trial window.
 
@@ -1938,7 +1995,7 @@ only documentation and code that reads configuration.
   session cookie.
 - A lecturer can only access rooms in their assigned list; a manager only
   rooms in their buildings. The server re-checks access on every request.
-- The test [room-isolation HTTP test](../tests/test_project.py#L179) exercises 401 for
+- The test [room-isolation HTTP test](../tests/test_project.py#L208) exercises 401 for
   anonymous requests and 403 for cross-room access, including `config`
   (manager only) and timetable edits.
 
@@ -2011,19 +2068,18 @@ policy, and writing the journal to a protected location.
 - Retention is 7 days per room. The receiver deletes older rows on every
   insert.
 - Sessions expire after 8 h and are cleaned on login.
-- The presence table keeps 28 days for prediction and is pruned by slot.
+- New presence samples share the seven-day readings policy. No new
+  half-hour aggregates are stored. For upgraded databases, `legacy_cleanup`
+  prunes remaining counts beyond 28 days on incoming writes.
 
-Evidence: `backend/storage.py` (`RETENTION_HOURS`, retention delete),
-`backend/access.py` (session expiry), `backend/planning.py`
-(`HISTORY_DAYS`).
+Evidence: `backend/storage.py` and `backend/access.py`.
 
 ## J.12 Legal basis for data collection, consent mechanism and deletion path
 
 **Status: not done**
 
-- Occupancy data is personal data under the 2025 Vietnamese law on personal
-  data protection. The system records presence per room in 30-minute slots
-  and stores it for 28 days.
+- Presence is recorded per room in the seven-day measurement history.
+  Document the applicable privacy basis and review legacy aggregates.
 - There is no consent notice in the dashboard, no documented legal basis,
   and no path for a data subject to request deletion.
 
@@ -2140,6 +2196,7 @@ The operator does not need to write code. Daily and weekly tasks:
 | Task | How | Frequency |
 |---|---|---|
 | Check the dashboard | Open the browser, sign in, look at the overview | Daily |
+| Check presence | Steady green means OT2 is high. Blinking means the ESP32 is holding the last detection. If the LED goes dark while people remain, record the seat, time and fan state. | When detection seems inconsistent |
 | Change a threshold | Open Cài đặt, edit the threshold card, save | As needed |
 | Edit the timetable | Open Lịch học và quạt, edit the class, save | As needed |
 | Manage lecturer accounts | Open Cài đặt and expand Tài khoản giảng viên | As needed |

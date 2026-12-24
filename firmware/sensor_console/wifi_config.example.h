@@ -2,6 +2,9 @@
 
 #define G11_WIFI_SSID "TEN_WIFI_2_4_GHZ"
 #define G11_WIFI_PASSWORD "MAT_KHAU_WIFI"
+// Optional second 2.4 GHz network. Enable both settings together.
+// #define G11_WIFI_FALLBACK_SSID "BACKUP_NETWORK"
+// #define G11_WIFI_FALLBACK_PASSWORD "BACKUP_PASSWORD"
 #define G11_MQTT_URI "mqtt://192.168.1.10:18883"
 
 #define G11_ROOM_ID "room01"

@@ -1,3 +1,4 @@
+import math
 import json
 import os
 import subprocess
@@ -9,6 +10,7 @@ ROOM_ID = os.getenv('IOT_ROOM_ID', 'room01')
 MQTT_OPTIONS = ['-o', os.environ['MQTT_OPTIONS_FILE']] if os.getenv('MQTT_OPTIONS_FILE') else []
 DEVICES = {'simulator': 'esp32-sim-01', 'hardware': 'esp32-room01-01'}
 DEFAULTS = {'temp_on': 30, 'temp_off': 28, 'co2_on': 1000, 'co2_off': 800}
+VACANCY_DEFAULTS = {'vacant_temp_on': 35, 'vacant_temp_off': 33, 'vacancy_seconds': 120}
 WINDOW_LIMIT = 32
 
 def publish(topic, payload, room=ROOM_ID):
@@ -25,7 +27,7 @@ def subscribe(topic, *additional_topics, room=ROOM_ID, output_format=None):
 
 def validate_config(config):
     extra = {'temp_alarm': (-40, 80), 'co2_alarm': (0, 5000), 'humidity_alarm': (0, 100)}
-    if not isinstance(config, dict) or not DEFAULTS.keys() <= config.keys() <= DEFAULTS.keys() | extra.keys():
+    if not isinstance(config, dict) or not DEFAULTS.keys() <= config.keys() <= DEFAULTS.keys() | extra.keys() | VACANCY_DEFAULTS.keys():
         raise ValueError('Cần đủ bốn ngưỡng điều khiển')
     if any(type(v) not in (float, int) for v in config.values()):
         raise ValueError('Ngưỡng phải là số')
@@ -34,8 +36,59 @@ def validate_config(config):
         raise ValueError('Ngưỡng tắt phải nhỏ hơn ngưỡng bật')
     if any(not low <= config[key] <= high for key, (low, high) in extra.items() if key in config):
         raise ValueError('Ngưỡng cảnh báo ngoài dải đo')
+    if VACANCY_DEFAULTS.keys() & config.keys():
+        if not VACANCY_DEFAULTS.keys() <= config.keys():
+            raise ValueError('Cần đủ ngưỡng phòng trống và thời gian chờ')
+        if not (config['temp_off'] <= config['vacant_temp_off'] < config['vacant_temp_on'] <= 80
+                and config['temp_on'] <= config['vacant_temp_on']):
+            raise ValueError('Ngưỡng phòng trống phải cao hơn hoặc bằng ngưỡng có người và ngưỡng tắt phải nhỏ hơn ngưỡng bật')
+        if type(config['vacancy_seconds']) is not int or not 5 <= config['vacancy_seconds'] <= 1800:
+            raise ValueError('Thời gian chờ phải từ 5 đến 1800 giây')
     return config
 
+def profile_config(values, previous=VACANCY_DEFAULTS):
+    config = validate_config(values).copy()
+    if 'vacancy_seconds' not in config:
+        config.update(vacant_temp_on=max(previous['vacant_temp_on'], config['temp_on']),
+                      vacant_temp_off=max(previous['vacant_temp_off'], config['temp_off']),
+                      vacancy_seconds=previous['vacancy_seconds'])
+    return config
+
+class FanController:
+    def __init__(self, now):
+        self.last_detection = now
+        self.thermal = self.air = False
+        self.profile = 'occupied'
+        self.remaining = 0
+
+    def update(self, now, detected, temperature, co2, config):
+        if detected:
+            self.last_detection = now
+        left = config['vacancy_seconds'] - (now - self.last_detection)
+        self.remaining = 0 if detected else max(0, math.ceil(left))
+        self.profile = 'vacant' if left <= 0 else 'occupied'
+        prefix = 'vacant_' if self.profile == 'vacant' else ''
+        if temperature is not None:
+            if temperature > config[prefix+'temp_on']:
+                self.thermal = True
+            elif temperature < config[prefix+'temp_off']:
+                self.thermal = False
+        if co2 is not None:
+            if co2 > config['co2_on']:
+                self.air = True
+            elif co2 < config['co2_off']:
+                self.air = False
+
+    def output(self, scheduled, manual=None):
+        if manual is not None:
+            return manual, 'manual'
+        if self.air:
+            return True, 'co2'
+        if self.thermal:
+            return True, 'temperature'
+        return (True, 'schedule') if scheduled else (False, 'idle')
+
+# Legacy baseline for the archived simulation only.
 def automatic(fan, temperature, co2, config):
     if ((temperature is not None and temperature > config['temp_on']) or
             (co2 is not None and co2 > config['co2_on'])):

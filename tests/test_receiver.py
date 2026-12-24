@@ -40,9 +40,18 @@ class ReceiverStorageTests(unittest.TestCase):
         reopened = RoomStorage(self.temp.name, self.rooms)
         with reopened.connection(self.room) as db:
             self.assertEqual(latest(db, self.room), (self.now, self.payload))
-            self.assertEqual(tuple(db.execute('SELECT samples,occupied FROM presence').fetchone()), (1, 1))
+            self.assertEqual(db.execute('SELECT count(*) FROM readings').fetchone()[0], 1)
         with reopened.connection(self.other_room) as db:
             self.assertEqual(latest(db, self.other_room), (None, None))
+
+    def test_expire_old_presence_without_adding_counts(self):
+        with self.store.connection(self.room) as db:
+            db.execute('CREATE TABLE presence(slot INTEGER)')
+            db.executemany('INSERT INTO presence VALUES(?)', [(self.now-29*86400,), (self.now,)])
+        store = RoomStorage(self.temp.name, self.rooms)
+        store.save_reading(self.room, self.now, self.payload)
+        with store.connection(self.room) as db:
+            self.assertEqual([row[0] for row in db.execute('SELECT slot FROM presence')], [self.now])
 
     def test_filters_invalid_retained_and_stale_samples(self):
         topic = 'g11/room01/telemetry'

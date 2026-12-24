@@ -4,7 +4,7 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-from backend.planning import SCHEMA as PLANNING_SCHEMA, record_presence
+from backend.planning import SCHEMA as PLANNING_SCHEMA
 
 MEASUREMENTS = {'temperature': (-40, 80), 'humidity': (0, 100), 'co2': (0, 5000)}
 OFFLINE_SECONDS = 15
@@ -42,10 +42,14 @@ class RoomStorage:
     def __init__(self, directory, rooms):
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
+        self.legacy_cleanup = {}
         for room in rooms.values():
             with self.connection(room) as db:
                 db.executescript(SCHEMA + PLANNING_SCHEMA)
                 db.execute('BEGIN IMMEDIATE')
+                # Old installations may have slot counts. Preserve their original retention.
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='presence'").fetchone():
+                    self.legacy_cleanup[room.id] = 0
                 if not any(row['name'] == 'observed' for row in db.execute('PRAGMA table_info(readings)')):
                     db.execute('ALTER TABLE readings ADD COLUMN observed REAL')
                 db.execute("""CREATE INDEX IF NOT EXISTS readings_observed_time
@@ -69,8 +73,9 @@ class RoomStorage:
                 """, (received, encode(payload), observed)).rowcount
             if not inserted:
                 return False
-            if type(payload.get('occupied')) is bool:
-                record_presence(db, room.source, received if observed is None else observed, payload['occupied'])
+            if room.id in self.legacy_cleanup and received >= self.legacy_cleanup[room.id]:
+                db.execute('DELETE FROM presence WHERE slot < ?', (received-28*86400,))
+                self.legacy_cleanup[room.id] = received + 1800
             db.execute('DELETE FROM readings WHERE coalesce(observed, received) < ?',
                        (received-RETENTION_HOURS*3600,))
         return True

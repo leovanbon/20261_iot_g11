@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nhóm 11 · Giám sát phòng học</title>
-  <link rel="stylesheet" href="/style.css?v=room-2">
-  <script src="/app.js?v=room-2" defer></script>
+  <link rel="stylesheet" href="/style.css?v=profiles-1">
+  <script src="/app.js?v=profiles-1" defer></script>
 </head>
 <body>
 <main>
@@ -73,6 +73,7 @@
         <article>
           <h2>Điều khiển quạt</h2>
           <p id="device">Chờ trạng thái thiết bị</p>
+          <p id="active-profile"></p>
           <p id="fan-context"></p>
           <div class="buttons">
             <button data-mode="auto" data-device>Tự động</button>
@@ -108,7 +109,7 @@
           </article>
 
           <article>
-            <h2>Dự đoán và lịch quạt trong 24 giờ tới</h2>
+            <h2>Lịch quạt theo thời khóa biểu trong 24 giờ tới</h2>
             <p id="plan-current"></p>
             <p id="plan-sync" role="status"></p>
             <div id="predictions"></div>
@@ -143,8 +144,16 @@
         <article id="config-card">
           <h2>Ngưỡng điều khiển và cảnh báo</h2>
           <form id="config">
+            <strong class="full-width">Khi có người hoặc đang chờ xác nhận</strong>
             <label>Nhiệt độ bật (°C)<input name="temp_on" type="number" step="0.1" required></label>
             <label>Nhiệt độ tắt (°C)<input name="temp_off" type="number" step="0.1" required></label>
+            <fieldset class="full-width" id="vacancy-settings" disabled hidden>
+              <legend>Khi phòng trống</legend>
+              <label>Nhiệt độ bật (°C)<input name="vacant_temp_on" type="number" step="0.1" min="-40" max="80" required></label>
+              <label>Nhiệt độ tắt (°C)<input name="vacant_temp_off" type="number" step="0.1" min="-40" max="80" required></label>
+              <label class="full-width">Chờ sau lần phát hiện cuối (5–1800 giây)<input name="vacancy_seconds" type="number" min="5" max="1800" step="1" required></label>
+            </fieldset>
+            <strong class="full-width">CO₂ và cảnh báo dùng chung</strong>
             <label>CO₂ bật (ppm)<input name="co2_on" type="number" step="any" required></label>
             <label>CO₂ tắt (ppm)<input name="co2_off" type="number" step="any" required></label>
             <label>Cảnh báo nhiệt độ (°C)<input name="temp_alarm" type="number" step="0.1" required></label>
@@ -157,6 +166,7 @@
           <summary>Kịch bản thử nghiệm</summary>
           <div class="buttons">
             <button data-scenario="normal" data-device>Bình thường</button>
+            <button data-scenario="hot" data-device>Chỉ nhiệt độ cao</button>
             <button data-scenario="high" data-device>Vượt ngưỡng</button>
             <button data-scenario="sensor_error" data-device>Lỗi CO₂</button>
             <button data-scenario="offline" data-device>Mất mạng 25 giây</button>

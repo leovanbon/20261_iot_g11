@@ -49,7 +49,7 @@ the group compared GET, form POST and JSON POST in
 
 **Project decision.** Give each layer a precise definition of success.
 [Command storage](../backend/commands.py#L11) records a pending request.
-[Device firmware](../firmware/sensor_console/telemetry.h#L257) reports its
+[Device firmware](../firmware/sensor_console/telemetry.h#L272) reports its
 decision. A new telemetry sample gives a separate observation of relay state.
 The project uses Mosquitto. The durable RabbitMQ queue from Lab 3 is a useful
 comparison when discussing what the ESP32's RAM buffer loses on power failure.
@@ -61,7 +61,7 @@ In `bai4_wokwi/sketch.ino`, `checkMotion()` runs on each loop pass while
 queues readings and `TaskSend()` holds a pending reading across HTTP retries.
 The lab makes the cost of waiting for a network response visible.
 
-**Project decision.** The [ESP32 loop](../firmware/sensor_console/sensor_console.ino#L114)
+**Project decision.** The [ESP32 loop](../firmware/sensor_console/sensor_console.ino#L118)
 checks control and radar between periodic sensor reads. The [MQTT callback](../firmware/sensor_console/telemetry.h#L90)
 passes commands and publish acknowledgements through two FreeRTOS queues.
 A separate RAM ring buffer holds telemetry. This distinction matters when
@@ -70,6 +70,12 @@ pinned tasks. If Wi-Fi fails, the controller can still evaluate thresholds.
 A power cycle clears the buffer, and a saved schedule needs a valid clock
 before it can run.
 
+The [radar and ventilation guide](Occupancy_and_Ventilation.md) follows the
+GPIO32 signal to the GPIO23 LED, the dashboard and the temperature controller. The firmware
+can show a dropout locally even if no telemetry sample captures it. The
+120-second vacancy timer keeps the thermal profile stable during that
+dropout while preserving the short hold for measurement.
+
 ### Lab 6. How does an LED command become a fan command?
 
 `bai6_mqtt/sketch.ino` validates all requested LED values before writing
@@ -77,13 +83,13 @@ any GPIO, then publishes retained LED state. A physical fan adds a conflict
 the LED exercise did not have. A manual command can disagree with the local
 automatic controller.
 
-**Project decision.** The [command handler](../firmware/sensor_console/telemetry.h#L226)
+**Project decision.** The [command handler](../firmware/sensor_console/telemetry.h#L241)
 requires manual mode for direct fan changes. Switching to manual initially
-preserves the current fan state. In automatic mode the [relay logic](../firmware/sensor_console/control.h#L98)
+preserves the current fan state. In automatic mode the [relay logic](../firmware/sensor_console/control.h#L137)
 combines threshold demand with the schedule.
 
 ```cpp
-fan = manualMode ? manualFan : thresholdFan || scheduled;
+fan = manualMode ? manualFan : thermalDemand || co2Demand || scheduled;
 ```
 
 At 09:00 the scheduled request ends. If CO₂ is still high, the threshold
@@ -100,7 +106,7 @@ limit and a latest-per-sensor query. Each sensor can therefore contribute a
 value from a different timestamp.
 
 **Project decision.** [Room state](../backend/storage.py#L33) returns a single
-live device snapshot. [History](../backend/storage.py#L92) orders measurements
+live device snapshot. [History](../backend/storage.py#L97) orders measurements
 by observation time and samples across the requested interval. Both projects
 use IDs to break timestamp ties. The capstone uses Python and SQLite and
 also distinguishes delayed measurements from fresh ones.
@@ -114,8 +120,8 @@ temperature rises above 35 °C, the alarm remains active at 34.5 °C until the
 temperature falls below 34 °C.
 
 **Project decision.** The ESP32 applies hysteresis to the fan using temperature
-and CO₂. Either high reading can set the latch. Both readings must be valid
-and below their off thresholds to clear it. The alarm LED has separate logic.
+and CO₂. The two requests latch independently. The radar selects the
+temperature profile after a vacancy delay. The alarm LED has separate logic.
 Our command ID travels in the payload and links the device response to a
 stored request. The [platform comparison](#4-should-we-adopt-thingsboard)
 explains which other functions our team operates.
@@ -151,12 +157,12 @@ with the backend over authenticated loopback TCP.
 
 | Design question | Implementation and consequence |
 |---|---|
-| Who sent the message? | [Provisioning](../deploy/ubuntu/provision.py) assigns broker access. The [receiver](../backend/receiver.py#L72) checks room, device and source against configuration, keeping simulator and hardware data distinct. |
+| Who sent the message? | [Provisioning](../deploy/ubuntu/provision.py) assigns broker access. The [receiver](../backend/receiver.py#L79) checks room, device and source against configuration, keeping simulator and hardware data distinct. |
 | Is the payload usable? | [Validation](../backend/receiver.py#L19) checks types, ranges and device fields. A valid JSON document can still contain impossible sensor values. |
-| How much data can we keep? | At one sample every five seconds, one uninterrupted stream produces 17,280 samples per day. [Storage](../backend/storage.py#L65) prunes raw measurements on writes and caps history responses at 600 points. Seven days of samples and a seven-day live trial are different evidence. |
+| How much data can we keep? | At one sample every five seconds, one uninterrupted stream produces 17,280 samples per day. [Storage](../backend/storage.py#L69) prunes raw measurements on writes and caps history responses at 600 points. Seven days of samples and a seven-day live trial are different evidence. |
 | Who may act? | [Access checks](../backend/access.py#L40) scope managers by building and lecturers by room. [The API](../backend/server.py#L237) restricts lecturer commands to mode and fan. The server enforces permissions even if a UI button is hidden. |
-| What should happen before a class? | [Planning](../backend/planning.py#L85) prioritizes the timetable and fills eligible gaps with recurring presence patterns. Separate half-hour counts support a 28-day lookback. With insufficient history, the timetable still works. |
-| How does a changed plan reach the node? | [The scheduler](../backend/scheduler.py#L24) compares expected windows, prior ACKs and the reported revision. The [device](../firmware/sensor_console/control.h#L110) saves new windows in NVS. A change made during an outage must wait for reconnection. |
+| What should happen before a class? | [Planning](../backend/planning.py#L47) uses timetable entries with 5, 10 or 15 minutes of lead time based on occupied temperature limits and shared CO₂ limits. |
+| How does a changed plan reach the node? | [The scheduler](../backend/scheduler.py#L24) compares expected windows, prior ACKs and the reported revision. The [device](../firmware/sensor_console/control.h#L149) saves new windows in NVS. A change made during an outage must wait for reconnection. |
 | Who keeps the service running? | The team maintains [Nginx routing](../deploy/ubuntu/nginx-https.conf), [systemd services](../deploy/ubuntu/), broker credentials and [certificate renewal](../deploy/ubuntu/renew-cert.sh). The deployment has one backend and no automatic failover. |
 
 ## 3. Two failures that shape the code
@@ -167,7 +173,7 @@ Suppose the device captured B at 08:48:10 while disconnected. After
 reconnecting it delivers fresh D at 08:51:00 and replays B one second later.
 An interface that simply displayed the last insert would jump back in time.
 
-The [receiver](../backend/receiver.py#L49) reconstructs the observation time
+The [receiver](../backend/receiver.py#L56) reconstructs the observation time
 of B from its age and, when available, its capture timestamp. The following
 query from [storage.py](../backend/storage.py#L33) selects the live snapshot.
 
@@ -180,7 +186,7 @@ ORDER BY received DESC, id DESC LIMIT 1
 Here `observed IS NULL` identifies the live path. B appears at its capture
 time in history, while D remains the latest live reading. If the device sends
 B twice, a unique index on source and sample ID suppresses the duplicate.
-The insertion check also prevents counting B twice in the planning data.
+The planner no longer uses historical presence to add class windows.
 
 ### A lecturer sees a command timeout
 
@@ -193,9 +199,9 @@ The insertion check also prevents counting B twice in the planning data.
 | Independent airflow measurement | This would help establish a ventilation effect. The current node has no airflow feedback sensor. |
 
 The [five-second timeout](../backend/commands.py#L33) means confirmation was
-missing at the deadline. A matching ACK may still [update the record](../backend/storage.py#L78).
+missing at the deadline. A matching ACK may still [update the record](../backend/storage.py#L83).
 Check the latest command result and fresh telemetry before issuing another
-command. The firmware separately [checks expiry](../firmware/sensor_console/telemetry.h#L226)
+command. The firmware separately [checks expiry](../firmware/sensor_console/telemetry.h#L241)
 to reject stale commands. A late ACK and a late command have different effects.
 
 ## 4. Should we adopt ThingsBoard?
@@ -239,14 +245,14 @@ From the repository root, run the focused receiver test without a board.
 python3 -m unittest discover -s tests -p test_receiver.py -k replay -v
 ```
 
-Open the [assertions](../tests/test_receiver.py#L71) and trace three events.
+Open the [assertions](../tests/test_receiver.py#L80) and trace three events.
 A replay enters history without creating live state. A fresh sample establishes
 live state. The repeated replay is ignored.
 
 For the class and command paths, run `python3 run.py` and follow the
 [simulator walkthrough](IoT_Group11_Report.md#g2-demo-script). The
-[room isolation test](../tests/test_project.py#L179) checks server permissions.
-The [schedule test](../tests/test_project.py#L215) exercises edits and device
+[room isolation test](../tests/test_project.py#L208) checks server permissions.
+The [schedule test](../tests/test_project.py#L244) exercises edits and device
 synchronization. Verify actual relay operation during a Wi-Fi outage on a
 powered board with a valid clock and a previously synchronized window.
 Record fan state separately from any claim about outdoor air exchange.

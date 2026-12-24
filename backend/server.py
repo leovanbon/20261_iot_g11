@@ -245,7 +245,7 @@ class Handler(BaseHTTPRequestHandler):
         if kind == 'config':
             validate_config(value)
         if kind == 'scenario' and (room.source != 'simulator' or
-                value not in ('normal', 'high', 'sensor_error', 'offline', 'occupied', 'empty')):
+                value not in ('normal', 'high', 'hot', 'sensor_error', 'offline', 'occupied', 'empty')):
             raise ValueError('Kịch bản không hợp lệ')
         if kind not in ('mode', 'fan', 'config', 'scenario'):
             raise ValueError('Lệnh không hợp lệ')
@@ -254,6 +254,9 @@ class Handler(BaseHTTPRequestHandler):
             received, reading = latest(db, room)
             if room.source == 'hardware' and (not is_online(received, now) or 'mode' not in reading):
                 return self.reply({'error': 'ESP32 ngoại tuyến hoặc dùng firmware chỉ giám sát'}, 409)
+            if kind == 'config' and 'vacancy_seconds' in value and (
+                    not reading or 'vacancy_seconds' not in reading.get('config', {})):
+                return self.reply({'error': 'Thiết bị chưa hỗ trợ hai bộ ngưỡng'}, 409)
             cmd = queue_command(db, room, kind, value, now, user.name)
         if not deliver(STORE, room, cmd):
             return self.reply({'id': cmd['id'], 'error': 'Không kết nối được broker'}, 503)

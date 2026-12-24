@@ -36,6 +36,7 @@ flowchart BT
     R[LD2420 OT2] -->|GPIO32 on installed node| E
     E -->|GPIO26| F[Fan relay]
     E -->|GPIO25| L[Alarm LED]
+    E -->|GPIO23| O[Occupancy LED]
   end
   subgraph Transport["2 · Connectivity"]
     N[Nginx TLS endpoint] <-->|WebSocket loopback| M[Mosquitto]
@@ -67,19 +68,23 @@ and HTTP for authenticated requests and history queries.
 
 ## 3. The firmware services commands between sensor reads
 
-[firmware/sensor_console/sensor_console.ino · lines 114–127](../firmware/sensor_console/sensor_console.ino#L114)
+[firmware/sensor_console/sensor_console.ino · lines 118–135](../firmware/sensor_console/sensor_console.ino#L118)
 
 ```cpp
 void loop() {
   telemetry::poll();
   control::update();
   const unsigned long now = millis();
-  if (digitalRead(PRESENCE_PIN) == HIGH) {
+  const bool detected = digitalRead(PRESENCE_PIN) == HIGH;
+  if (detected) {
     occupied = true;
     lastPresenceAt = now;
   } else if (now - lastPresenceAt >= PRESENCE_HOLD_MS) {
     occupied = false;
   }
+  // Start the hold with a dark half-cycle so a dropout is visible immediately.
+  const bool blink = occupied && ((now - lastPresenceAt) / 500UL) % 2;
+  digitalWrite(OCCUPANCY_LED_PIN, detected || blink ? HIGH : LOW);
   if (now - lastSampleAt < SAMPLE_INTERVAL_MS) {
     delay(1);
     return;
@@ -104,7 +109,7 @@ Presence feeds planning, while temperature and CO₂ drive automatic thresholds.
 
 ## 4. A missing CO₂ reading must not look like clean air
 
-[firmware/sensor_console/sensor_console.ino · lines 166–175](../firmware/sensor_console/sensor_console.ino#L166)
+[firmware/sensor_console/sensor_console.ino · lines 174–183](../firmware/sensor_console/sensor_console.ino#L174)
 
 ```cpp
 const char *co2Status = "ok";
@@ -548,7 +553,7 @@ that each assignment preceded the project.
 | 1 · HTTP API | `bai1_lab/server.py` returns simulated JSON through `GET /api/sensors`. The individual `bai1_http_api/` client also reads and writes ThingSpeak data. | [Python HTTP handler](../backend/server.py#L94) uses the same standard-library server pattern. The dashboard reads authenticated room state and history. MQTT carries device readings. |
 | 2 · MQTT | `bai2_mqtt/lab_nhom11/subscriber.py` subscribes at QoS 1 and handles invalid JSON. The individual subscriber uses a wildcard. | [Receiver](../backend/receiver.py#L72) routes telemetry and ACKs by room and verifies device ID and source before saving. [Storage](../backend/storage.py#L65) suppresses repeat sample IDs. |
 | 3 · AMQP | `bai3_amqp/consumer.py` declares a durable RabbitMQ queue, sets prefetch to one and explicitly acknowledges deliveries. | [Firmware ACK](../firmware/sensor_console/telemetry.h#L257) reports an application decision. RabbitMQ is a comparison point. The deployed broker is Mosquitto, and the ESP32 backlog is volatile. |
-| 4 · ESP32 in Wokwi | `bai4_wokwi/sketch.ino` lines 121–130 separate continuous PIR checks from timed DHT22 reads. | [Main loop](../firmware/sensor_console/sensor_console.ino#L114) polls radar and control between samples. The physical device adds UART CO₂ and a relay. |
+| 4 · ESP32 in Wokwi | `bai4_wokwi/sketch.ino` lines 121–130 separate continuous PIR checks from timed DHT22 reads. | [Main loop](../firmware/sensor_console/sensor_console.ino#L118) polls radar and control between samples. The physical device adds UART CO₂ and a relay. |
 | 5 · ESP32 HTTP | `bai5_http/lab_nhom11/sketch.ino` compares GET, form POST and JSON POST. The individual `sendThingSpeak()` checks response content and spaces retries. | [Publish and retry](../firmware/sensor_console/telemetry.h#L326) uses asynchronous MQTT. [Broker setup](../firmware/sensor_console/telemetry.h#L154) supplies a CA certificate for production WSS. |
 | 6 · ESP32 MQTT | `bai6_mqtt/sketch.ino` lines 23–45 validate the LED command before GPIO changes. The sketch publishes retained LED state. | [MQTT callback](../firmware/sensor_console/telemetry.h#L90) rejects retained commands and queues complete messages. [Command processing](../firmware/sensor_console/telemetry.h#L226) checks target, expiry and mode before actuation. |
 | 7 · FreeRTOS | `bai7_freertos/sketch.ino` lines 48–82 and 149–179 separate sensor production from HTTP delivery with a bounded queue and pending reading. | [Firmware queues](../firmware/sensor_console/telemetry.h#L135) separate MQTT callbacks from control. [Replay](../firmware/sensor_console/telemetry.h#L326) gives fresh samples a chance to pass the backlog. |

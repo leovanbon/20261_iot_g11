@@ -99,6 +99,17 @@ async function command(type, value) {
 function fanContext(sample) {
   if (!sample?.mode) return '';
   if (sample.mode === 'manual') return 'Điều khiển thủ công được ưu tiên hơn lịch và ngưỡng.';
+  if (sample.fan_reason === 'schedule') return 'Quạt đang chạy theo lịch đã lưu.';
+  if (sample.fan_reason === 'idle') return 'Không có yêu cầu bật quạt từ ngưỡng hoặc lịch.';
+  const c = sample.config;
+  if (sample.fan_reason === 'co2') return sample.co2 > c.co2_on
+    ? 'CO₂ vượt ' + c.co2_on + ' ppm.' : 'Quạt tiếp tục chạy đến khi CO₂ dưới ' + c.co2_off + ' ppm.';
+  if (sample.fan_reason === 'temperature') {
+    const prefix = sample.profile === 'vacant' ? 'vacant_' : '';
+    const on = c[prefix+'temp_on'], off = c[prefix+'temp_off'];
+    return sample.temperature != null && sample.temperature > on
+      ? 'Nhiệt độ vượt ' + on + ' °C.' : 'Quạt tiếp tục chạy đến khi nhiệt độ dưới ' + off + ' °C.';
+  }
   if (!sample.fan) return 'Quạt sẽ bật khi vượt ngưỡng hoặc đến giờ chạy theo lịch.';
   const {temperature, co2, config} = sample;
   const reasons = [];
@@ -106,7 +117,7 @@ function fanContext(sample) {
     reasons.push('Nhiệt độ vượt ' + config.temp_on + ' °C');
   if (Number.isFinite(co2) && co2 > config?.co2_on)
     reasons.push('CO₂ vượt ' + config.co2_on + ' ppm');
-  // Telemetry carries the relay state but not the device's internal latch or active window.
+  // Older devices omit the active demand.
   return reasons.join(' · ') || 'Quạt có thể đang chạy theo lịch hoặc chưa đủ điều kiện tắt theo ngưỡng.';
 }
 
@@ -122,6 +133,19 @@ function renderReading() {
     ? `${online ? '' : 'Trạng thái cuối · '}${names[reading.mode]} · Quạt ${reading.fan ? 'bật' : 'tắt'}`
     : 'Chưa có trạng thái điều khiển';
 
+  const profile = $('active-profile');
+  profile.textContent = '';
+  if (online && reading?.profile && reading.config) {
+    const vacant = reading.profile === 'vacant';
+    const prefix = vacant ? 'vacant_' : '';
+    const wait = reading.vacancy_remaining_s;
+    profile.textContent = (vacant ? 'Ngưỡng phòng trống' : 'Ngưỡng có người') +
+      ' · Bật trên ' + reading.config[prefix+'temp_on'] + ' °C · Tắt dưới ' +
+      reading.config[prefix+'temp_off'] + ' °C' +
+      (wait ? ' · Chờ xác nhận phòng trống: ' + wait + ' giây' : '');
+  }
+  const legacy = !reading?.config?.vacancy_seconds;
+  $('vacancy-settings').hidden = $('vacancy-settings').disabled = legacy;
   $('fan-context').textContent = online ? fanContext(reading) : '';
   const alerts = [];
   if (online && reading) {
@@ -135,7 +159,9 @@ function renderReading() {
   if (!configEditing && reading?.config && JSON.stringify(reading.config) !== lastConfig) {
     const current = reading.config;
     const values = {temp_alarm: current.temp_on, co2_alarm: current.co2_on, humidity_alarm: 80, ...current};
-    for (const [key, value] of Object.entries(values)) configForm.elements[key].value = value;
+    for (const [key, value] of Object.entries(values)) {
+      if (configForm.elements[key]) configForm.elements[key].value = value;
+    }
     lastConfig = JSON.stringify(current);
   }
   controls();
@@ -323,12 +349,10 @@ function renderPlan(plan) {
     const actions = [];
     if (item.override) actions.push(['Khôi phục lịch', () =>
       savePlan(path, 'PUT', {action: 'restore'}, 'Đã khôi phục lịch quạt.')]);
-    const basis = item.basis === 'history'
-      ? 'Tỷ lệ hiện diện lịch sử ' + Math.round(item.confidence * 100) + '%'
-      : 'Theo thời khóa biểu';
+    const basis = 'Theo thời khóa biểu';
     events.append(planRow(item.title, [basis + ' · ' + formatDate(item.start) + ' → ' + formatDate(item.end), fan], canManage ? actions : []));
   }
-  $('predictions').replaceChildren(events.children.length ? events : 'Chưa có dự đoán cho 24 giờ tới.');
+  $('predictions').replaceChildren(events.children.length ? events : 'Chưa có buổi học trong 24 giờ tới.');
 }
 
 async function refreshPlan() {

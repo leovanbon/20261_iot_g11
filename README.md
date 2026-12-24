@@ -1,10 +1,10 @@
 # Nhóm 11 · Giám sát môi trường và thông gió phòng học
 
-Hệ thống IoT giám sát nhiệt độ, độ ẩm, CO₂ và hiện diện trong phòng học, tự động điều khiển quạt theo ngưỡng tại thiết bị và chủ động thông gió trước giờ có người dự kiến. Backend lưu dữ liệu, lập lịch theo thời khóa biểu và lịch sử hiện diện, đồng bộ lịch xuống ESP32 qua MQTT; dashboard web cung cấp giám sát, điều khiển và phân quyền theo tòa nhà/phòng.
+Hệ thống IoT giám sát nhiệt độ, độ ẩm, CO₂ và hiện diện trong phòng học, tự động điều khiển quạt theo ngưỡng tại thiết bị và chủ động thông gió trước giờ có người dự kiến. Backend lưu dữ liệu, lập lịch theo thời khóa biểu, đồng bộ lịch xuống ESP32 qua MQTT; dashboard web cung cấp giám sát, điều khiển và phân quyền theo tòa nhà/phòng.
 
 | Lớp | Thành phần |
 |---|---|
-| Thiết bị | ESP32, DHT22, cảm biến CO₂ MH-Z19/C8 qua UART, radar hiện diện LD2420, LED cảnh báo, relay quạt |
+| Thiết bị | ESP32, DHT22, cảm biến CO₂ MH-Z19/C8 qua UART, radar hiện diện LD2420, LED hiện diện xanh, LED cảnh báo, relay quạt |
 | Mạng | Wi-Fi 2,4 GHz, MQTT QoS 1; trên VPS thiết bị kết nối qua WSS tại `/mqtt` |
 | Máy chủ | Ubuntu VPS: Nginx (TLS), Mosquitto, backend Python (HTTP API, receiver MQTT, scheduler), SQLite theo phòng |
 | Ứng dụng | Dashboard web qua HTTPS cho quản lý tòa nhà và giảng viên |
@@ -25,9 +25,9 @@ Hệ thống IoT giám sát nhiệt độ, độ ẩm, CO₂ và hiện diện t
 ## Tính năng chính
 
 - **Giám sát thời gian thực.** Thiết bị gửi số đo nhiệt độ, độ ẩm, CO₂, hiện diện, cảnh báo, chế độ và trạng thái quạt mỗi 5 giây. Dashboard hiển thị trạng thái kết nối (online nếu nhận bản tin trong 15 giây gần nhất), cảnh báo, trạng thái radar và lịch sử tới 7 ngày.
-- **Điều khiển tại biên.** Firmware tự chạy luật ngưỡng có trễ (bật khi vượt ngưỡng bật, tắt khi cả nhiệt độ và CO₂ cùng dưới ngưỡng tắt) và thực thi lịch quạt đã lưu trong NVS, kể cả khi mất mạng hoặc mất backend.
+- **Điều khiển tại biên.** Trong chế độ tự động, quạt chạy nếu có yêu cầu từ nhiệt độ, CO₂ hoặc lịch. Hai cảm biến có trạng thái trễ riêng. Khi mất số đo, thiết bị giữ trạng thái tương ứng. Nhiệt độ dùng hai cặp ngưỡng theo hiện diện, CO₂ dùng chung một cặp.
 - **Điều khiển từ xa.** Chuyển chế độ `auto`/`manual`, bật/tắt quạt thủ công, đổi ngưỡng, cấu hình kịch bản mô phỏng. Mỗi lệnh có ID, đích `target` và hạn `expires_at` 5 giây; thiết bị trả ACK `applied`/`rejected` qua MQTT.
-- **Dự đoán và thông gió chủ động.** Backend dự đoán khung có người trong 24 giờ tới từ thời khóa biểu và lịch sử hiện diện 28 ngày (khung 30 phút cùng thứ/giờ, tối thiểu 12 mẫu/khung, ít nhất 2 ngày dữ liệu, tỷ lệ ≥ 65%). Lịch quạt bật trước 5/10/15 phút tùy mức nhiệt độ và CO₂; quản lý sửa thời khóa biểu và có thể khôi phục ngoại lệ cũ. API quản lý vẫn hỗ trợ chỉnh giờ và hủy từng lần chạy.
+- **Thông gió chủ động.** Chỉ lập lịch từ thời khóa biểu trong 24 giờ tới. Quạt bật trước 5/10/15 phút theo ngưỡng có người và CO₂. Dữ liệu hiện diện lịch sử không còn tạo lịch quạt.
 - **Đồng bộ lịch bền vững.** Scheduler tính các khung quạt, gộp tối đa 32 khung, gửi xuống thiết bị kèm `revision` tăng dần và đối chiếu ACK cùng `schedule_revision` thiết bị báo về.
 - **Chống mất dữ liệu khi gián đoạn.** Firmware đệm tối đa 1.024 mẫu trong RAM (khoảng 85 phút ở chu kỳ 5 giây), khi kết nối lại ưu tiên mẫu mới rồi gửi bù mẫu cũ kèm `measured_at`/`sample_age_ms`. Receiver đặt mẫu gửi bù vào đúng thời điểm đo, chống trùng bằng `sample_id`, không dùng mẫu gửi bù để làm mới trạng thái online.
 - **Phân quyền và quản trị tài khoản.** Quản lý theo tòa nhà; giảng viên theo phòng được giao. Quản lý tạo/sửa/khóa tài khoản giảng viên, gán phòng, đổi mật khẩu trên web; thay đổi quyền hoặc mật khẩu thu hồi ngay các phiên đang mở. Mật khẩu băm bằng `scrypt`, phiên lưu trong SQLite, cookie `HttpOnly; SameSite=Strict` (thêm `Secure` trên VPS).
@@ -76,7 +76,7 @@ backend/
   server.py      HTTP server, REST API, khởi chạy receiver + scheduler
   receiver.py    nhận MQTT telemetry/ack, xác thực payload, ghi SQLite
   storage.py     SQLite theo phòng, giữ 7 ngày, lấy mẫu tối đa 600 điểm
-  planning.py    thời khóa biểu, lịch sử hiện diện, dự đoán, khung quạt
+  planning.py    thời khóa biểu và khung quạt
   scheduler.py   đồng bộ lịch quạt xuống thiết bị online
   commands.py    lưu lệnh, phát lệnh, trạng thái ACK
   access.py      site config, tài khoản, phiên, phân quyền, băm mật khẩu
@@ -130,7 +130,7 @@ Dashboard mở phòng đầu tiên được cấp quyền. Kiểm tra tên phòn
 
 - **Tổng quan** hiển thị số đo, trạng thái quạt, điều khiển và kết quả lệnh. Nếu quạt đang bật mà không có số đo vượt ngưỡng bật, giao diện nêu hai khả năng là lịch quạt và độ trễ của ngưỡng. Thiết bị chưa gửi nguyên nhân cụ thể.
 - **Lịch sử** tải biểu đồ khi mở.
-- **Lịch học và quạt** hiển thị dự đoán và các khung chạy quạt. Quản lý có thể sửa buổi học.
+- **Lịch học và quạt** hiển thị buổi học và các khung chạy quạt. Quản lý có thể sửa buổi học.
 - **Cài đặt** dành cho quản lý, gồm ngưỡng và tài khoản giảng viên. Mở **Kịch bản thử nghiệm** trong phòng giả lập để thử các tình huống.
 
 Chọn **Thủ công**, đợi xác nhận rồi **Bật quạt**/**Tắt quạt**. Chọn **Tự động** để dùng ngưỡng và lịch. Khi chạy lại demo, dữ liệu cũ nằm trong `data/` (đã bỏ qua trong git).
@@ -190,6 +190,8 @@ Backend web tự chạy receiver và scheduler trong cùng tiến trình; không
 2. Điền Wi-Fi 2,4 GHz, URI broker (`mqtt://<LAN-IP>:18883` cho demo LAN hoặc `wss://<domain>/mqtt` cho VPS), tài khoản/mật khẩu MQTT, CA certificate nếu dùng TLS, và cặp `G11_ROOM_ID`/`G11_DEVICE_ID` trùng với cấu hình phòng.
 3. Biên dịch/nạp `firmware/sensor_console/sensor_console.ino` bằng Arduino ESP32 core 4.0.0, board **ESP32 Dev Module**, thư viện **DHT sensor library** của Adafruit. Serial Monitor 115200 baud.
 
+Có thể đặt thêm `G11_WIFI_FALLBACK_SSID` và `G11_WIFI_FALLBACK_PASSWORD` trong `wifi_config.h` để dùng mạng dự phòng 2,4 GHz. Khi khởi động, ESP32 thử mạng chính trước. Nếu chưa có IP, thiết bị luân phiên hai mạng, cách nhau ít nhất 12 giây giữa các lần thử. Thiết bị giữ mạng đang có IP, kể cả khi MQTT mất kết nối. Thay đổi hồ sơ cần biên dịch và nạp lại. Không chia sẻ file cấu hình hoặc firmware đã nhúng mật khẩu.
+
 Đấu nối mặc định:
 
 | Thành phần | Chân |
@@ -199,6 +201,11 @@ Backend web tự chạy receiver và scheduler trong cùng tiến trình; không
 | Radar LD2420 (OT2) | GPIO33 mặc định, đổi bằng `G11_PRESENCE_PIN` (bộ mẫu thật dùng GPIO32) |
 | Relay quạt | GPIO26, mặc định active LOW; relay active HIGH đặt `G11_RELAY_ACTIVE_HIGH 1` |
 | LED cảnh báo | GPIO25 |
+| LED hiện diện xanh | GPIO23 → điện trở 220–330 Ω → anode LED, cathode → GND |
+
+LED xanh sáng liên tục khi OT2 ở mức HIGH. Khi OT2 xuống LOW, đèn nhấp nháy trong 3 giây giữ trạng thái hiện diện rồi tắt nếu không phát hiện lại. Thời gian giữ bên trong radar được tính riêng. LED chỉ báo trạng thái, không thay đổi luật quạt.
+
+Khi có người nhưng LED tắt, ghi lại vị trí ngồi, thời điểm và trạng thái quạt. Chu kỳ gửi dữ liệu 5 giây có thể bỏ qua cả khoảng nhấp nháy. Thiết bị bắt đầu với ngưỡng có người (mặc định bật trên 30 °C, tắt dưới 28 °C, giữ giá trị đã lưu khi nâng cấp). Sau 120 giây liên tục không có tín hiệu, thiết bị dùng ngưỡng phòng trống (35/33 °C). Tín hiệu mới khôi phục ngay ngưỡng có người. CO₂ mặc định 1000/800 ppm ở cả hai chế độ. Xem [thiết kế và quy trình thử radar](report/Occupancy_and_Ventilation.md).
 
 Hành vi chính:
 
@@ -217,6 +224,10 @@ g11/<room-id>/command     backend → thiết bị   lệnh có id, target, expi
 g11/<room-id>/ack         thiết bị → backend   {id, status: applied|rejected, error?}
 ```
 
+Cấu hình hai bộ ngưỡng bổ sung đồng thời `vacant_temp_on`, `vacant_temp_off` và `vacancy_seconds` (số nguyên 5–1800). Mỗi ngưỡng phòng trống phải lớn hơn hoặc bằng ngưỡng tương ứng khi có người. Telemetry trực tiếp báo `profile`, `vacancy_remaining_s` và `fan_reason` (manual, co2, temperature, schedule, idle). Lý do hiển thị theo thứ tự ưu tiên này. Giá trị chờ cập nhật theo lần đo, độc lập với LED. Các ngưỡng cảnh báo giữ nguyên.
+
+Để thử trên máy giả lập, đặt thời gian chờ 5 giây trong **Cài đặt**, chọn **Chỉ nhiệt độ cao**, rồi lần lượt **Có người** và **Phòng trống**. Chọn chế độ tự động, đảm bảo không có lịch đang chạy, sau đó trả thời gian chờ về 120 giây.
+
 Loại lệnh: `mode` (`auto`/`manual`), `fan` (`true`/`false`, chỉ khi `manual`), `config` (ngưỡng `temp_on`, `temp_off`, `co2_on`, `co2_off`, tùy chọn `temp_alarm`, `co2_alarm`, `humidity_alarm`), `schedule` (`revision`, `windows` tối đa 32 khung), `scenario` (chỉ simulator).
 
 Payload telemetry tươi từ phần cứng gồm `device_id`, `source`, `sample_id`, `measured_at`, `sample_age_ms`, `buffered`, `temperature`, `humidity`, `co2`, `co2_status`, `occupied`, `sensor_error`, và khi không phải bản ghi đệm: `alarm`, `fan`, `mode`, `schedule_revision`, `config`. Receiver kiểm tra kích thước ≤ 4 KiB, phạm vi số đo, cặp topic/device/source khớp cấu hình phòng, và thời gian đo.
@@ -229,11 +240,11 @@ REST API (JSON, trừ file tĩnh `/`, `/app.js`, `/style.css`):
 | `GET /api/rooms` | Tổng quan các phòng user được xem |
 | `GET /api/state?room=...` | Trạng thái mới nhất, trạng thái online, 10 lệnh gần nhất |
 | `GET /api/history?room=...` | Lịch sử `hours` hoặc `start`/`end`, tối đa 7 ngày, tối đa 600 điểm |
-| `GET /api/plan?room=...` | Thời khóa biểu, dự đoán, khung quạt, trạng thái đồng bộ lịch |
+| `GET /api/plan?room=...` | Thời khóa biểu, buổi học sắp tới, khung quạt, trạng thái đồng bộ lịch |
 | `POST /api/commands` | Gửi lệnh; `mode`/`fan` cho mọi user có phòng, `config`/`scenario` cần manager |
 | `GET/POST /api/accounts`, `PUT /api/accounts/<name>` | Quản lý tài khoản giảng viên (chỉ manager) |
 | `POST/PUT/DELETE /api/timetable[/<id>]` | Sửa thời khóa biểu (manager, theo phòng) |
-| `PUT /api/plan/<key>` | Đặt/hủy/khôi phục khung quạt cho một dự đoán (manager) |
+| `PUT /api/plan/<key>` | Đặt/hủy/khôi phục khung quạt cho một buổi học (manager) |
 
 ## Thiết kế triển khai trên VPS Ubuntu
 
@@ -413,7 +424,7 @@ python3 -m unittest discover -s tests -v
 
 Kiểm tra giao diện riêng bằng `python3 evaluation/check_dashboard.py` với Playwright và Chromium. Có thể đặt `CHROMIUM_PATH` nếu dùng trình duyệt cài sẵn. Test tự chạy hai phòng giả lập trong thư mục tạm. Đặt `SCREEN_DIR` trỏ đến thư mục ảnh nếu cần chụp lại giao diện.
 
-Bộ test bao gồm luật ngưỡng/trễ, dự đoán hiện diện, phân quyền theo tòa nhà/phòng, quản lý tài khoản và thu hồi phiên, receiver (chống trùng, mẫu gửi bù, retained/stale, payload lỗi, giới hạn lịch sử), luồng end-to-end và lập lịch quạt.
+Bộ test bao gồm luật ngưỡng/trễ, chọn ngưỡng theo hiện diện, phân quyền theo tòa nhà/phòng, quản lý tài khoản và thu hồi phiên, receiver (chống trùng, mẫu gửi bù, retained/stale, payload lỗi, giới hạn lịch sử), luồng end-to-end và lập lịch quạt.
 
 Thư mục `evaluation/` chứa script và kết quả đo: độ trễ hiển thị/ACK trên ESP32 thật qua trình duyệt (`check_hardware_browser.mjs`), đo demo cục bộ (`check_demo_timing.py`), sinh kịch bản thông gió/hiện diện/tải SQLite (`generate_scenarios.py`), thống kê dữ liệu thật (`profile_measurements.py`) và xuất báo cáo/biểu đồ (`render_report.py`, `render_hardware_benchmark.py`). Kết quả lưu trong `evaluation/results/`.
 

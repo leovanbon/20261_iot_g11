@@ -6,7 +6,7 @@
 #include "control.h"
 
 #if __has_include("wifi_config.h")
-#include <WiFi.h>
+#include "wifi_profiles.h"
 #include <atomic>
 #include "clock_sync.h"
 #include <cJSON.h>
@@ -139,10 +139,10 @@ inline void begin() {
     return;
   }
   WiFi.onEvent(onWifiEvent);
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(true);
-  WiFi.begin(G11_WIFI_SSID, G11_WIFI_PASSWORD);
+  // Let the profile timer own retries while the control loop keeps running.
+  wifi_profiles::begin(uptimeMs());
 
+  // MQTT starts after the first IP address is available.
   esp_mqtt_client_config_t config{};
   config.broker.address.uri = G11_MQTT_URI;
   config.credentials.client_id = DEVICE_ID;
@@ -187,6 +187,21 @@ inline const char *applyConfig(const cJSON *value) {
       !number(cJSON_GetObjectItemCaseSensitive(value, "co2_off"), 0, 5000, thresholds.co2Off) ||
       thresholds.tempOff >= thresholds.tempOn || thresholds.co2Off >= thresholds.co2On) {
     return "Invalid fan thresholds";
+  }
+  const auto on = cJSON_GetObjectItemCaseSensitive(value, "vacant_temp_on");
+  const auto off = cJSON_GetObjectItemCaseSensitive(value, "vacant_temp_off");
+  const auto delay = cJSON_GetObjectItemCaseSensitive(value, "vacancy_seconds");
+  if (on || off || delay) {
+    int64_t seconds;
+    if (!number(on, thresholds.tempOn, 80, thresholds.vacantOn) ||
+        !number(off, thresholds.tempOff, 80, thresholds.vacantOff) ||
+        thresholds.vacantOff >= thresholds.vacantOn ||
+        !integer(delay, seconds) || seconds < 5 || seconds > 1800) return "Invalid vacancy settings";
+    thresholds.vacancySeconds = seconds;
+  } else {
+    thresholds.vacantOn = fmax(control::config.vacantOn, thresholds.tempOn);
+    thresholds.vacantOff = fmax(control::config.vacantOff, thresholds.tempOff);
+    thresholds.vacancySeconds = control::config.vacancySeconds;
   }
   thresholds.tempAlarm = thresholds.tempOn;
   thresholds.co2Alarm = thresholds.co2On;
@@ -292,7 +307,7 @@ inline int publish(const Sample &sample, uint64_t ageMs, bool buffered) {
   if (sample.co2 >= 0) snprintf(co2, sizeof(co2), "%d", sample.co2);
   const int64_t now = control::clockTime();
   if (now) snprintf(measured, sizeof(measured), "%lld", static_cast<long long>(now) - static_cast<long long>(ageMs / 1000));
-  char payload[768];
+  char payload[1024];
   int length = snprintf(
       payload, sizeof(payload),
       "{\"device_id\":\"%s\",\"source\":\"hardware\",\"sample_id\":\"%08lx-%08lx\","
@@ -311,11 +326,15 @@ inline int publish(const Sample &sample, uint64_t ageMs, bool buffered) {
     const int controlLength = snprintf(
         payload + length, sizeof(payload) - length,
         ",\"alarm\":%s,\"fan\":%s,\"mode\":\"%s\",\"schedule_revision\":%llu,"
+        "\"profile\":\"%s\",\"vacancy_remaining_s\":%lu,\"fan_reason\":\"%s\","
         "\"config\":{\"temp_on\":%.17g,\"temp_off\":%.17g,\"co2_on\":%.17g,\"co2_off\":%.17g,"
+        "\"vacant_temp_on\":%.17g,\"vacant_temp_off\":%.17g,\"vacancy_seconds\":%lu,"
         "\"temp_alarm\":%.17g,\"co2_alarm\":%.17g,\"humidity_alarm\":%.17g}}",
         control::alarm ? "true" : "false", control::fan ? "true" : "false",
         control::manualMode ? "manual" : "auto",
-        static_cast<unsigned long long>(control::schedule.revision), t.tempOn, t.tempOff, t.co2On, t.co2Off,
+        static_cast<unsigned long long>(control::schedule.revision),
+        control::vacant ? "vacant" : "occupied", (unsigned long)control::remainingSeconds, control::fanReason(),
+        t.tempOn, t.tempOff, t.co2On, t.co2Off, t.vacantOn, t.vacantOff, (unsigned long)t.vacancySeconds,
         t.tempAlarm, t.co2Alarm, t.humidityAlarm);
     if (controlLength < 0 || static_cast<size_t>(controlLength) >= sizeof(payload) - length) return -1;
     length += controlLength;
@@ -368,8 +387,9 @@ inline void flushSamples(uint64_t now) {
 }
 
 inline void poll() {
-  if (!client) return;
   const uint64_t now = uptimeMs();
+  wifi_profiles::poll(now, hasIP);
+  if (!client) return;
   clock_sync::poll(hasIP, now);
   if (!started && hasIP && now >= retryAtMs) {
     started = esp_mqtt_client_start(client) == ESP_OK;

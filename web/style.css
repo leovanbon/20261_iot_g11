@@ -106,3 +106,8 @@ li .buttons { margin-top: 8px; }
   button, input, select { min-height: 44px; }
   form { grid-template-columns: minmax(0, 1fr); }
 }
+
+#vacancy-settings { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr)); gap: 14px; min-width: 0; padding: 14px; border: 1px solid #d1d9e0; }
+#vacancy-settings legend { font-weight: 600; }
+#active-profile { font-weight: 600; }
+#active-profile:empty { display: none; }
