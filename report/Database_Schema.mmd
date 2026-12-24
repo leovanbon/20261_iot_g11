@@ -1,0 +1,69 @@
+erDiagram
+    direction LR
+
+    %% room.sqlite
+
+    readings {
+        INTEGER id PK
+        REAL received
+        TEXT payload
+        REAL observed
+    }
+
+    commands {
+        TEXT id PK
+        REAL created
+        TEXT payload
+        TEXT status
+        TEXT response
+    }
+
+    schedule_commands {
+        TEXT source PK
+        INTEGER revision PK
+        TEXT id
+    }
+
+    timetable {
+        INTEGER id PK
+        TEXT title
+        INTEGER start
+        INTEGER end
+    }
+
+    plan_leads {
+        TEXT source PK
+        TEXT key PK
+        INTEGER start PK
+        INTEGER seconds
+    }
+
+    plan_overrides {
+        TEXT source PK
+        TEXT key PK
+        INTEGER expires
+        INTEGER start
+        INTEGER end
+    }
+
+    %% accounts.sqlite
+
+    lecturers {
+        TEXT name PK
+        TEXT rooms
+        TEXT password_hash
+        INTEGER enabled
+    }
+
+    sessions {
+        TEXT token_hash PK
+        TEXT username
+        TEXT fingerprint
+        REAL expires
+    }
+
+    %% Logical associations only. SQLite does not enforce these links.
+    commands ||..o| schedule_commands : "maps schedule command"
+    timetable |o..o{ plan_leads : "class key"
+    timetable |o..o{ plan_overrides : "class key"
+    lecturers |o..o{ sessions : "lecturer sessions"

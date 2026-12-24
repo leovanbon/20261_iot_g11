@@ -30,7 +30,7 @@ Giữ lại ba dòng thời gian để đối chiếu ở slide 12. Phân biệt
 
 ## 04 · Máy chủ lập lịch, ESP32 điều khiển rơ-le · 55 giây
 
-Vẽ bốn lớp theo [sơ đồ kiến trúc](Group11_Defense.md#2-four-layers-and-two-paths-to-the-vps).
+Vẽ bốn lớp theo [sơ đồ kiến trúc](Slide_Outline.md#part2).
 
 1. **Thiết bị** · Cảm biến → ESP32 → rơ-le và LED.
 2. **Kết nối** · Wi-Fi, MQTT qua WSS tới Nginx → Mosquitto.
@@ -99,7 +99,7 @@ Chuẩn bị trước bằng `python3 run.py`, mở `http://localhost:8080` và 
 |---|---|---|
 | 0–20 s | Mở room01 | [Số đo và chế độ hiện tại](screens/live.png) |
 | 20–45 s | Chuyển sang Thủ công, bật quạt | [ACK và trạng thái quạt báo về](screens/manual.png) |
-| 45–70 s | Về Tự động và chọn CO₂ cao | Yêu cầu bật quạt và số đo mới |
+| 45–70 s | Về Tự động và chọn Vượt ngưỡng | Nhiệt độ và CO₂ cùng tăng, quan sát quạt |
 | 70–90 s | Khôi phục trạng thái bình thường và mở lịch | [Thời khóa biểu và khung bật quạt](screens/schedule.png) |
 
 Chuẩn bị sẵn một ca học trong 24 giờ tới. Nếu demo gián đoạn, chuyển sang ảnh đã liên kết và giải thích các bước. Phần này minh họa thao tác. Số liệu tiếp theo lấy từ phép đo riêng trên phần cứng.
@@ -114,7 +114,7 @@ Chuẩn bị sẵn một ca học trong 24 giờ tới. Nếu demo gián đoạn
 | Từ lúc nhấn đến khi thấy ACK | ≤ 5 s | 10/10, tối đa 2,396 giây |
 | Từ mẫu cuối đến khi báo mất kết nối | ≤ 15 s | 14,973 giây, một lần đo |
 
-Dùng [CSV đo thật](../evaluation/results/benchmark-cuoi-ky.csv). Cả 10 lệnh đều có [mẫu mới khớp trạng thái](../evaluation/results/do-tre-quat-muc-h.json), trong đó 8/10 hiển thị xác nhận này trong 5 giây tính từ lúc nhấn. Phép đo offline sát giới hạn và chỉ có một lần. [Bản mô phỏng](../evaluation/results/do-tre-demo-local.json) mất 15.5294 giây, vượt mục tiêu.
+Dùng [CSV đo thật](../evaluation/results/benchmark-cuoi-ky.csv). Trong cửa sổ 12 giây sau ACK, cả 10 lệnh đều có [mẫu mới khớp trạng thái](../evaluation/results/do-tre-quat-muc-h.json), trong đó 8/10 hiển thị xác nhận này trong 5 giây tính từ lúc nhấn. Phép đo offline sát giới hạn và chỉ có một lần. [Bản mô phỏng](../evaluation/results/do-tre-demo-local.json) mất 15.5294 giây, vượt mục tiêu.
 
 ## 13 · Hệ thống đã chạy liên tục bao lâu? · 50 giây
 
@@ -151,4 +151,4 @@ Quay lại trục thời gian slide 7. Nhắc lại hai điều kiện là đồ
 | D · Bảo mật và bàn giao | ACL, phiên, triển khai systemd, phần còn thiếu gồm cập nhật OTA có chữ ký, khôi phục phiên bản cũ, mTLS và nhật ký quản trị | Báo cáo J–K |
 | E · Đóng góp thành viên | Thành viên, đầu việc, commit hoặc test, bài học cụ thể | Báo cáo 8 và L, nhóm xác nhận trước khi chiếu |
 
-**Lưu ý khi lấy hình và mã**. Dùng [firmware hiện tại](../firmware/sensor_console/control.h) cho slide 6 và [scheduler](../backend/scheduler.py) cùng [planning.py](../backend/planning.py) cho slide 7. Sơ đồ lịch sử hiện diện và đoạn mã dùng chung một trạng thái trễ trong tài liệu cũ đã lỗi thời. Nếu chỉ có 10 phút, chuyển slide 5 và 14 sang dự phòng, rút demo còn 55 giây.
+**Lưu ý khi lấy hình và mã**. Dùng [firmware hiện tại](../firmware/sensor_console/control.h) cho slide 6 và [scheduler](../backend/scheduler.py) cùng [planning.py](../backend/planning.py) cho slide 7. Nếu chỉ có 10 phút, chuyển slide 5 và 14 sang dự phòng, rút demo còn 55 giây.

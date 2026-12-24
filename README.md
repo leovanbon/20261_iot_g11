@@ -9,6 +9,8 @@ Hệ thống IoT giám sát nhiệt độ, độ ẩm, CO₂ và hiện diện t
 | Máy chủ | Ubuntu VPS: Nginx (TLS), Mosquitto, backend Python (HTTP API, receiver MQTT, scheduler), SQLite theo phòng |
 | Ứng dụng | Dashboard web qua HTTPS cho quản lý tòa nhà và giảng viên |
 
+[Báo cáo, dàn ý thuyết trình và sơ đồ](report/README.md)
+
 ## Mục lục
 
 - [Tính năng chính](#tính-năng-chính)

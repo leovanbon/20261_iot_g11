@@ -1,3 +1,5 @@
+> Archived walkthrough. Sections on historical scheduling and single-flag control predate the current firmware. Use the [current outline](../Slide_Outline.md) and [source excerpts](../Slide_Code.md) for the defense.
+
 # How an ESP32 decides when to ventilate a classroom
 
 **Group 11 · IT4735E · Architecture and code walkthrough**
@@ -64,11 +66,11 @@ the same per-room database. The browser needs a web session and never needs
 the device's broker credentials. We use MQTT for asynchronous device traffic
 and HTTP for authenticated requests and history queries.
 
-[Production routes](../deploy/ubuntu/nginx-https.conf#L28) · [Broker listeners](../deploy/ubuntu/mqtt-local.conf) · [Room storage](../backend/storage.py#L42)
+[Production routes](../../deploy/ubuntu/nginx-https.conf#L28) · [Broker listeners](../../deploy/ubuntu/mqtt-local.conf) · [Room storage](../../backend/storage.py#L42)
 
 ## 3. The firmware services commands between sensor reads
 
-[firmware/sensor_console/sensor_console.ino · lines 118–135](../firmware/sensor_console/sensor_console.ino#L118)
+[firmware/sensor_console/sensor_console.ino · lines 118–135](../../firmware/sensor_console/sensor_console.ino#L118)
 
 ```cpp
 void loop() {
@@ -100,7 +102,7 @@ The radar hold prevents a brief low signal from immediately clearing presence.
 UART reads can still take time. This is a cooperative loop, with FreeRTOS
 queues separating MQTT callbacks from command processing.
 
-[MQTT callbacks](../firmware/sensor_console/telemetry.h#L90) · [Command queue](../firmware/sensor_console/telemetry.h#L257)
+[MQTT callbacks](../../firmware/sensor_console/telemetry.h#L90) · [Command queue](../../firmware/sensor_console/telemetry.h#L257)
 
 **Lab 4 connection.** In Wokwi, `checkMotion()` ran every pass while
 `millis()` gated DHT22 reads. Here the fast path also services commands and
@@ -109,7 +111,7 @@ Presence feeds planning, while temperature and CO₂ drive automatic thresholds.
 
 ## 4. A missing CO₂ reading must not look like clean air
 
-[firmware/sensor_console/sensor_console.ino · lines 174–183](../firmware/sensor_console/sensor_console.ino#L174)
+[firmware/sensor_console/sensor_console.ino · lines 174–183](../../firmware/sensor_console/sensor_console.ino#L174)
 
 ```cpp
 const char *co2Status = "ok";
@@ -134,7 +136,7 @@ threshold request.
 
 ## 5. Three inputs determine one relay output
 
-[firmware/sensor_console/control.h · lines 81–85](../firmware/sensor_console/control.h#L81)
+[firmware/sensor_console/control.h · lines 81–85](../../firmware/sensor_console/control.h#L81)
 
 ```cpp
 if ((isfinite(temperature) && temperature > config.tempOn) || (co2 >= 0 && co2 > config.co2On)) {
@@ -144,7 +146,7 @@ if ((isfinite(temperature) && temperature > config.tempOn) || (co2 >= 0 && co2 >
 }
 ```
 
-[firmware/sensor_console/control.h · lines 98–100](../firmware/sensor_console/control.h#L98)
+[firmware/sensor_console/control.h · lines 98–100](../../firmware/sensor_console/control.h#L98)
 
 ```cpp
 fan = manualMode ? manualFan : thresholdFan || scheduled;
@@ -187,7 +189,7 @@ flowchart LR
   J --> P[Device schedule]
 ```
 
-[backend/planning.py · lines 93–97](../backend/planning.py#L93)
+[backend/planning.py · lines 93–97](../../backend/planning.py#L93)
 
 ```python
 end = start + SLOT
@@ -209,11 +211,11 @@ forecast confidence.
 Raw telemetry ages out after seven days. Separate slot counts give the planner
 a 28-day lookback. The forecast covers the next day.
 
-[Presence aggregation](../backend/planning.py#L33) · [Historical slots](../backend/planning.py#L63)
+[Presence aggregation](../../backend/planning.py#L33) · [Historical slots](../../backend/planning.py#L63)
 
 ## 7. Why the fan starts at 08:50
 
-[backend/planning.py · lines 74–83](../backend/planning.py#L74)
+[backend/planning.py · lines 74–83](../../backend/planning.py#L74)
 
 ```python
 def lead_seconds(reading):
@@ -240,7 +242,7 @@ does not continually move the start time. Overlapping or touching intervals
 merge, then the planner keeps up to 32 windows. The device receives start
 and end times only. It needs neither class titles nor historical occupancy.
 
-[Lead caching](../backend/scheduler.py#L17) · [Window construction](../backend/planning.py#L105) · [Interval merging](../backend/planning.py#L135)
+[Lead caching](../../backend/scheduler.py#L17) · [Window construction](../../backend/planning.py#L105) · [Interval merging](../../backend/planning.py#L99)
 
 ## 8. How a revised schedule reaches flash
 
@@ -260,7 +262,7 @@ sequenceDiagram
   B->>R: Store actual revision
 ```
 
-[backend/scheduler.py · lines 39–41](../backend/scheduler.py#L39)
+[backend/scheduler.py · lines 39–41](../../backend/scheduler.py#L39)
 
 ```python
     version = max(int(now*1000), observed+1, last['value']['revision']+1 if last else 1)
@@ -268,7 +270,7 @@ sequenceDiagram
 deliver(store, room, cmd)
 ```
 
-[firmware/sensor_console/control.h · lines 110–115](../firmware/sensor_console/control.h#L110)
+[firmware/sensor_console/control.h · lines 110–115](../../firmware/sensor_console/control.h#L110)
 
 ```cpp
 inline bool saveSchedule(const Schedule &value) {
@@ -288,7 +290,7 @@ after the write succeeds. A future telemetry sample lets the scheduler
 check what the device actually has. A pending command suppresses duplicate
 sends, and an applied ACK allows a short grace period for fresh telemetry.
 
-[Device validation](../firmware/sensor_console/telemetry.h#L204) · [Retry conditions](../backend/scheduler.py#L29)
+[Device validation](../../firmware/sensor_console/telemetry.h#L204) · [Retry conditions](../../backend/scheduler.py#L29)
 
 ## 9. What survives a disconnection?
 
@@ -299,7 +301,7 @@ sends, and an applied ACK allows a short grace period for fresh telemetry.
 | Unsent samples | Bounded RAM buffer | Can replay after reconnect, lost on power failure |
 | Timetable, history and command records | VPS SQLite | Available to the backend while the node is away |
 
-[firmware/sensor_console/control.h · lines 90–97](../firmware/sensor_console/control.h#L90)
+[firmware/sensor_console/control.h · lines 90–97](../../firmware/sensor_console/control.h#L90)
 
 ```cpp
 const int64_t now = clockTime();
@@ -320,11 +322,11 @@ different failure. The saved schedule exists but cannot yet be matched
 against the current time. Local sensor thresholds still work.
 The node uses SNTP with an HTTPS Date fallback for time acquisition.
 
-[Clock and NVS restore](../firmware/sensor_console/control.h#L51) · [Time synchronization](../firmware/sensor_console/clock_sync.h)
+[Clock and NVS restore](../../firmware/sensor_console/control.h#L51) · [Time synchronization](../../firmware/sensor_console/clock_sync.h)
 
 ## 10. Recover live status while draining the backlog
 
-[firmware/sensor_console/telemetry.h · lines 335–343](../firmware/sensor_console/telemetry.h#L335)
+[firmware/sensor_console/telemetry.h · lines 335–343](../../firmware/sensor_console/telemetry.h#L335)
 
 ```cpp
 if (!hasIP || !connected || now < retryAtMs) return;
@@ -351,18 +353,18 @@ A retry may deliver the same sample twice. Across retries the application
 uses the stable sample ID to recognize the same reading. The MQTT message ID
 serves a different purpose and is local to the publish exchange.
 
-[Sample encoding](../firmware/sensor_console/telemetry.h#L288) · [PUBACK handling](../firmware/sensor_console/telemetry.h#L326)
+[Sample encoding](../../firmware/sensor_console/telemetry.h#L288) · [PUBACK handling](../../firmware/sensor_console/telemetry.h#L326)
 
 **Lab 7 connection.** In `TaskSend()`, a pending HTTP reading survives a
 failed attempt while `TaskSensor()` continues to enqueue samples. Here
 `pendingActive` survives until the matching publish acknowledgement or expiry.
-The sample backlog lives in a ring buffer. The [two FreeRTOS queues](../firmware/sensor_console/telemetry.h#L135)
+The sample backlog lives in a ring buffer. The [two FreeRTOS queues](../../firmware/sensor_console/telemetry.h#L135)
 carry commands and publish acknowledgements. The three pinned tasks in the
 lab are a different implementation of the same separation of work.
 
 ## 11. A replay belongs in history without reviving the room
 
-[backend/storage.py · lines 21–23](../backend/storage.py#L21)
+[backend/storage.py · lines 21–23](../../backend/storage.py#L21)
 
 ```sql
 CREATE UNIQUE INDEX IF NOT EXISTS reading_sample ON readings(
@@ -370,7 +372,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS reading_sample ON readings(
 ) WHERE json_extract(payload, '$.sample_id') IS NOT NULL;
 ```
 
-[backend/storage.py · lines 33–38](../backend/storage.py#L33)
+[backend/storage.py · lines 33–38](../../backend/storage.py#L33)
 
 ```python
 def latest(db, room):
@@ -392,7 +394,7 @@ The unique index and `ON CONFLICT DO NOTHING` prevent duplicate writes.
 A failed insert returns before updating the presence aggregate. Otherwise a
 retry could bias tomorrow's schedule as well as today's chart.
 
-[Message validation](../backend/receiver.py#L72) · [Time reconstruction](../backend/receiver.py#L49) · [Insert and aggregation](../backend/storage.py#L65)
+[Message validation](../../backend/receiver.py#L72) · [Time reconstruction](../../backend/receiver.py#L49) · [Insert and aggregation](../../backend/storage.py#L65)
 
 **Lab 8 comparison.** The individual API groups by sensor name and selects
 the newest value in each group. That can combine readings taken at different
@@ -402,7 +404,7 @@ the newest database insert might represent an older observation.
 
 ## 12. What a lecturer can actually command
 
-[web/app.js · lines 76–81](../web/app.js#L76)
+[web/app.js · lines 76–81](../../web/app.js#L76)
 
 ```javascript
 const target = roomId;
@@ -413,7 +415,7 @@ try {
   $('message').textContent = 'Đang chờ thiết bị xác nhận…';
 ```
 
-[backend/server.py · lines 237–240](../backend/server.py#L237)
+[backend/server.py · lines 237–240](../../backend/server.py#L237)
 
 ```python
 def control(self, room, user, payload):
@@ -434,7 +436,7 @@ fan commands for assigned rooms. Manager-only actions include configuring
 thresholds and editing the timetable. MQTT also has its own per-device topic
 permissions. The web and broker checks protect different parts of the path.
 
-[Room check](../backend/server.py#L191) · [Command construction](../backend/commands.py#L11)
+[Room check](../../backend/server.py#L191) · [Command construction](../../backend/commands.py#L11)
 
 ## 13. What does “applied” prove?
 
@@ -459,7 +461,7 @@ sequenceDiagram
   M->>R: Store new telemetry
 ```
 
-[firmware/sensor_console/telemetry.h · lines 247–251](../firmware/sensor_console/telemetry.h#L247)
+[firmware/sensor_console/telemetry.h · lines 247–251](../../firmware/sensor_console/telemetry.h#L247)
 
 ```cpp
 if (strcmp(type->valuestring, "fan") == 0 && cJSON_IsBool(value)) {
@@ -482,7 +484,7 @@ An application ACK reports the firmware decision. A fresh sample confirms
 the reported relay state. Measuring airflow would require separate evidence.
 The sequence shows one possible ordering of asynchronous events.
 
-[Pending record and publish](../backend/server.py#L251) · [Firmware ACK](../firmware/sensor_console/telemetry.h#L257) · [ACK persistence](../backend/storage.py#L78)
+[Pending record and publish](../../backend/server.py#L251) · [Firmware ACK](../../firmware/sensor_console/telemetry.h#L257) · [ACK persistence](../../backend/storage.py#L78)
 
 **Labs 3, 5, 6 and 9 connection.** The RabbitMQ consumer acknowledged a
 delivery even after logging malformed JSON. The ThingSpeak client checked
@@ -494,7 +496,7 @@ next telemetry sample answers a separate question about the current state.
 
 ## 14. Prove the design with one test and one demo
 
-[tests/test_receiver.py · lines 75–80](../tests/test_receiver.py#L75)
+[tests/test_receiver.py · lines 75–80](../../tests/test_receiver.py#L75)
 
 ```python
 self.assertTrue(self.receiver.accept_frame(self.frame(replay), received))
@@ -530,8 +532,8 @@ python3 run.py
    three dependencies for scheduled control during a network outage. These are a saved
    window, valid device time and automatic mode.
 
-Keep the [benchmark tables](IoT_Group11_Report.md#53-hardware-benchmark-results)
-and [trial log](IoT_Group11_Report.md#appendix-i-trial-operation-log) available
+Keep the [benchmark tables](../IoT_Group11_Report.md#53-hardware-benchmark-results)
+and [trial log](../IoT_Group11_Report.md#appendix-i-trial-operation-log) available
 for questions. The key design decision is that the server plans future
 operation while the ESP32 makes the final relay decision.
 
@@ -539,7 +541,7 @@ operation while the ESP32 makes the final relay decision.
 
 ### Presenter reference | How the nine assignments connect
 
-For deeper questions, see [From nine assignments to the IoT backend](Assignments_and_IoT_Backend.md).
+For deeper questions, see [From nine assignments to the IoT backend](../Assignments_and_IoT_Backend.md).
 It covers the ThingsBoard decision, replay ordering and command timeouts.
 
 Use these comparisons for discussion. The paths in the middle column are
@@ -550,19 +552,19 @@ that each assignment preceded the project.
 
 | Lab | What the solution actually does | Where to point in the capstone |
 |---|---|---|
-| 1 · HTTP API | `bai1_lab/server.py` returns simulated JSON through `GET /api/sensors`. The individual `bai1_http_api/` client also reads and writes ThingSpeak data. | [Python HTTP handler](../backend/server.py#L94) uses the same standard-library server pattern. The dashboard reads authenticated room state and history. MQTT carries device readings. |
-| 2 · MQTT | `bai2_mqtt/lab_nhom11/subscriber.py` subscribes at QoS 1 and handles invalid JSON. The individual subscriber uses a wildcard. | [Receiver](../backend/receiver.py#L72) routes telemetry and ACKs by room and verifies device ID and source before saving. [Storage](../backend/storage.py#L65) suppresses repeat sample IDs. |
-| 3 · AMQP | `bai3_amqp/consumer.py` declares a durable RabbitMQ queue, sets prefetch to one and explicitly acknowledges deliveries. | [Firmware ACK](../firmware/sensor_console/telemetry.h#L257) reports an application decision. RabbitMQ is a comparison point. The deployed broker is Mosquitto, and the ESP32 backlog is volatile. |
-| 4 · ESP32 in Wokwi | `bai4_wokwi/sketch.ino` lines 121–130 separate continuous PIR checks from timed DHT22 reads. | [Main loop](../firmware/sensor_console/sensor_console.ino#L118) polls radar and control between samples. The physical device adds UART CO₂ and a relay. |
-| 5 · ESP32 HTTP | `bai5_http/lab_nhom11/sketch.ino` compares GET, form POST and JSON POST. The individual `sendThingSpeak()` checks response content and spaces retries. | [Publish and retry](../firmware/sensor_console/telemetry.h#L326) uses asynchronous MQTT. [Broker setup](../firmware/sensor_console/telemetry.h#L154) supplies a CA certificate for production WSS. |
-| 6 · ESP32 MQTT | `bai6_mqtt/sketch.ino` lines 23–45 validate the LED command before GPIO changes. The sketch publishes retained LED state. | [MQTT callback](../firmware/sensor_console/telemetry.h#L90) rejects retained commands and queues complete messages. [Command processing](../firmware/sensor_console/telemetry.h#L226) checks target, expiry and mode before actuation. |
-| 7 · FreeRTOS | `bai7_freertos/sketch.ino` lines 48–82 and 149–179 separate sensor production from HTTP delivery with a bounded queue and pending reading. | [Firmware queues](../firmware/sensor_console/telemetry.h#L135) separate MQTT callbacks from control. [Replay](../firmware/sensor_console/telemetry.h#L326) gives fresh samples a chance to pass the backlog. |
-| 8 · Web API | The group ASP.NET Core API provides CRUD. The individual `Bai8/IoTApi/Controllers/SensorDataController.cs` adds bounded time queries and latest-per-sensor selection using EF Core and SQLite. | [Python and SQLite](../backend/storage.py#L92) bound time ranges and sample across the chart interval. [Access rules](../backend/access.py#L40) scope each user by room or building. |
-| 9 · ThingsBoard | `Bai9/device.py` provisions a simulated device, publishes readings and correlates LED RPC replies. The report also compares HTTP connection reuse and MQTT on loopback. | [Provisioning](../deploy/ubuntu/provision.py), [commands](../backend/commands.py#L11) and [local control](../firmware/sensor_console/control.h#L80) implement selected platform functions in our own stack. The lab benchmark cannot establish ESP32-to-VPS performance. |
+| 1 · HTTP API | `bai1_lab/server.py` returns simulated JSON through `GET /api/sensors`. The individual `bai1_http_api/` client also reads and writes ThingSpeak data. | [Python HTTP handler](../../backend/server.py#L94) uses the same standard-library server pattern. The dashboard reads authenticated room state and history. MQTT carries device readings. |
+| 2 · MQTT | `bai2_mqtt/lab_nhom11/subscriber.py` subscribes at QoS 1 and handles invalid JSON. The individual subscriber uses a wildcard. | [Receiver](../../backend/receiver.py#L72) routes telemetry and ACKs by room and verifies device ID and source before saving. [Storage](../../backend/storage.py#L65) suppresses repeat sample IDs. |
+| 3 · AMQP | `bai3_amqp/consumer.py` declares a durable RabbitMQ queue, sets prefetch to one and explicitly acknowledges deliveries. | [Firmware ACK](../../firmware/sensor_console/telemetry.h#L257) reports an application decision. RabbitMQ is a comparison point. The deployed broker is Mosquitto, and the ESP32 backlog is volatile. |
+| 4 · ESP32 in Wokwi | `bai4_wokwi/sketch.ino` lines 121–130 separate continuous PIR checks from timed DHT22 reads. | [Main loop](../../firmware/sensor_console/sensor_console.ino#L118) polls radar and control between samples. The physical device adds UART CO₂ and a relay. |
+| 5 · ESP32 HTTP | `bai5_http/lab_nhom11/sketch.ino` compares GET, form POST and JSON POST. The individual `sendThingSpeak()` checks response content and spaces retries. | [Publish and retry](../../firmware/sensor_console/telemetry.h#L326) uses asynchronous MQTT. [Broker setup](../../firmware/sensor_console/telemetry.h#L154) supplies a CA certificate for production WSS. |
+| 6 · ESP32 MQTT | `bai6_mqtt/sketch.ino` lines 23–45 validate the LED command before GPIO changes. The sketch publishes retained LED state. | [MQTT callback](../../firmware/sensor_console/telemetry.h#L90) rejects retained commands and queues complete messages. [Command processing](../../firmware/sensor_console/telemetry.h#L226) checks target, expiry and mode before actuation. |
+| 7 · FreeRTOS | `bai7_freertos/sketch.ino` lines 48–82 and 149–179 separate sensor production from HTTP delivery with a bounded queue and pending reading. | [Firmware queues](../../firmware/sensor_console/telemetry.h#L135) separate MQTT callbacks from control. [Replay](../../firmware/sensor_console/telemetry.h#L326) gives fresh samples a chance to pass the backlog. |
+| 8 · Web API | The group ASP.NET Core API provides CRUD. The individual `Bai8/IoTApi/Controllers/SensorDataController.cs` adds bounded time queries and latest-per-sensor selection using EF Core and SQLite. | [Python and SQLite](../../backend/storage.py#L92) bound time ranges and sample across the chart interval. [Access rules](../../backend/access.py#L40) scope each user by room or building. |
+| 9 · ThingsBoard | `Bai9/device.py` provisions a simulated device, publishes readings and correlates LED RPC replies. The report also compares HTTP connection reuse and MQTT on loopback. | [Provisioning](../../deploy/ubuntu/provision.py), [commands](../../backend/commands.py#L11) and [local control](../../firmware/sensor_console/control.h#L80) implement selected platform functions in our own stack. The lab benchmark cannot establish ESP32-to-VPS performance. |
 
 **What the capstone adds.** Trace one class from the timetable through
-[historical occupancy](../backend/planning.py#L63), [window merging](../backend/planning.py#L135),
-[revision checks](../backend/scheduler.py#L24) and [NVS storage](../firmware/sensor_console/control.h#L110).
+[historical occupancy](../../backend/planning.py#L63), [window merging](../../backend/planning.py#L99),
+[revision checks](../../backend/scheduler.py#L24) and [NVS storage](../../firmware/sensor_console/control.h#L110).
 That is where the separate lab exercises come together. A future class can
 cause an action after the network goes down because the device already has
 the plan and can evaluate it locally.

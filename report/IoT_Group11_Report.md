@@ -502,9 +502,11 @@ Key implementation points:
   can also request the fan. Only the manual request applies in manual mode.
   The alarm operates separately. See the [controller guide](Occupancy_and_Ventilation.md).
 - Commands: a FreeRTOS queue of size 4 holds incoming command JSON. Each
-  command is parsed with cJSON, checked against the device ID and an
-  `expires_at` within 15 s of the current clock, applied, and acknowledged
-  with `applied` or `rejected` plus an error string.
+  command is parsed with cJSON. The ESP32 ignores an invalid ID or a
+  mismatched target. For a valid ID and target it returns an application ACK
+  with the result. The server issues a five-second expiry. The firmware
+  checks that the clock is valid and rejects expired timestamps or timestamps
+  more than 15 seconds ahead of its clock.
 - Telemetry: samples are queued in a 1,024-entry ring. On connection the
   client prefers the freshest sample, then replays the oldest. Buffered
   samples carry `measured_at` and `sample_age_ms` and are marked
@@ -622,7 +624,12 @@ sequenceDiagram
     API-->>UI: command status applied
 ```
 
-Schedule sync with revisions:
+The [scheduler](../backend/scheduler.py#L24) checks the latest schedule command
+and the revision reported by the device. A pending command defers publication.
+For unchanged windows, it also allows time for telemetry to catch up after an
+ACK and limits retries after failure. The [ACK](../firmware/sensor_console/telemetry.h#L284)
+identifies the command. [Telemetry](../firmware/sensor_console/telemetry.h#L328)
+carries the schedule revision.
 
 ```mermaid
 sequenceDiagram
@@ -630,40 +637,52 @@ sequenceDiagram
     participant DB as SQLite
     participant B as Broker
     participant ESP as ESP32
-    loop every 2 s per online room
-        S->>DB: classes + fan windows
-        S->>DB: latest schedule command + device revision
-        alt windows equal and revision matches
-            Note over S: skip publish
-        else revision differs or pending
-            S->>DB: queue schedule command (revision = max(now, observed+1, last+1))
-            S->>B: publish schedule
-            B->>ESP: schedule
-            ESP->>B: ack with schedule_revision
-            B->>S: device reports new revision
-        end
+    participant R as Receiver
+    S->>DB: Read classes, last command and latest telemetry
+    S->>S: Compute and merge fan windows
+    alt Command pending
+        Note over S: Wait for the result
+    else Update required and retry allowed
+        S->>DB: Queue command with increasing revision
+        S->>B: Publish schedule
+        B->>ESP: Deliver command
+        ESP->>ESP: Validate and save to NVS if accepted
+        ESP->>B: ACK with command ID and status
+        B->>R: Forward ACK
+        R->>DB: Update command result
+        ESP->>B: Telemetry with schedule_revision
+        B->>R: Forward telemetry
+        R->>DB: Store reported revision with the reading
+    else Schedule already current or within grace period
+        Note over S: Skip this cycle
     end
 ```
 
 ## 4.6 Representative code excerpts
 
-Hysteresis rule shared by the firmware and the simulator so the behaviour is
-identical (source `common.py`):
+The [ESP32 controller](../firmware/sensor_console/control.h#L111) tracks
+temperature and CO₂ demand independently. Each flag keeps its previous value
+between thresholds or while its reading is invalid. Vacancy changes only the
+temperature thresholds. The simulator uses [FanController](../common.py#L57).
+The older single-flag function `automatic()` remains a simulation baseline.
 
-```python
-def automatic(fan, temperature, co2, config):
-    if ((temperature is not None and temperature > config['temp_on']) or
-            (co2 is not None and co2 > config['co2_on'])):
-        return True
-    if temperature is not None and co2 is not None:
-        if temperature < config['temp_off'] and co2 < config['co2_off']:
-            return False
-    return fan
+```cpp
+  if (isfinite(temperature)) {
+    if (temperature > (vacant ? config.vacantOn : config.tempOn)) thermalDemand = true;
+    else if (temperature < (vacant ? config.vacantOff : config.tempOff)) thermalDemand = false;
+  }
+  if (co2 >= 0) {
+    if (co2 > config.co2On) co2Demand = true;
+    else if (co2 < config.co2Off) co2Demand = false;
+  }
+  // Schedule evaluation omitted.
+  fan = manualMode ? manualFan : thermalDemand || co2Demand || scheduled;
+  digitalWrite(RELAY_PIN, fan ? RELAY_ON : RELAY_OFF);
 ```
 
 Deduplication at the storage layer (source `backend/storage.py`):
 
-```python
+```sql
 CREATE UNIQUE INDEX IF NOT EXISTS reading_sample ON readings(
     json_extract(payload, '$.source'), json_extract(payload, '$.sample_id')
 ) WHERE json_extract(payload, '$.sample_id') IS NOT NULL;
@@ -1454,7 +1473,9 @@ must be added by the group before submission.
 
 # Appendix E: Database schema
 
-Three SQLite files live in `DATA_DIR`: one per room plus `accounts.sqlite`.
+The [eight-table ER diagram](Database_Schema.mmd) separates per-room storage from shared accounts. Dashed lines show application-level associations. SQLite does not enforce these links as foreign keys.
+
+Each configured room has one SQLite file in `DATA_DIR`. All rooms share `accounts.sqlite`. The two-room demo therefore uses three files.
 
 ## E.1 Per-room schema
 

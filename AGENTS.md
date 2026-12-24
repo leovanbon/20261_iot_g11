@@ -126,7 +126,8 @@ Every major chapter should include a course-concept → project decision → evi
 
 - `report/Occupancy_and_Ventilation.md` documents the LD2420 input (GPIO32 on the installed node), GPIO23 occupancy LED and three-second hold. The firmware selects occupied or vacant temperature limits with a separate 120 s default vacancy timer. CO₂ demand remains independent. Field tuning is pending.
 - `report/Assignments_and_IoT_Backend.md` relates the nine lab solutions to the implementation and documents the ThingsBoard alternative.
-- Use `report/Slide_Outline.md` for the six-part, 26-slide defense and `report/Slide_Code.md` for source excerpts. Keep `report/Slide_Outline_12min.md` as the shorter alternative. The older `report/Group11_Defense.md` predates timetable-only planning and independent demand flags. The group will design slides manually. The earlier PowerPoint and PDF are archival.
+- Use [the 28-slide outline](report/Slide_Outline.md) for the six-part, 15-minute defense. Slide text and notes are Vietnamese, diagram labels are English. Keep the written report in English. Match [source excerpts](report/Slide_Code.md) to slides 05–19 and [the evidence map](report/Slide_Review.md) to the outline. Slide 10 explains IoT storage. Keep the [full ERD](report/Database_Schema.mmd) in Appendix E and backup C.
+- Keep [the 12-minute alternative](report/Slide_Outline_12min.md) separate. The group designs the slides manually. The walkthrough under report/archive predates timetable-only planning and independent demand flags.
 - Appendix G contains local simulator screenshots captured by `evaluation/check_dashboard.py`. Keep their provenance distinct from hardware measurements.
 - Dashboard navigation separates live control, history, schedules and manager settings. The UI can restore existing schedule exceptions. Customization and cancellation remain in the manager API.
 - NFR2a times application ACK display. NFR2b checks subsequent telemetry separately.
