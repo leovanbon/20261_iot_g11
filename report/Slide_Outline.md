@@ -24,7 +24,7 @@ Dùng bảng dưới làm mục lục. [Bảng đối chiếu](Slide_Review.md) 
 
 > Mất Wi-Fi lúc 08:48. Quạt có bật lúc 08:50 để chuẩn bị cho tiết học lúc 09:00 không?
 
-Chiếu tên môn, nhóm, tên và MSSV đã xác nhận. Dùng ảnh mạch thật nếu có hoặc [ảnh dashboard](screens/live.png) ghi rõ “Mô phỏng cục bộ”. Phòng đông người có thể tích tụ CO₂. Nếu đợi đến khi giảng viên vào phòng mới bật quạt, ta bỏ lỡ thời gian chuẩn bị trước tiết học.
+Chiếu tên môn, nhóm và ba thành viên đã xác nhận: Bùi Tiến Dũng 202416167, Nguyễn Thị Hải Linh 202416263, Nguyễn Gia Khánh 202416803. Dùng ảnh mạch thật nếu có hoặc [ảnh dashboard](screens/live.png) ghi rõ “Mô phỏng cục bộ”. Phòng đông người có thể tích tụ CO₂. Nếu đợi đến khi giảng viên vào phòng mới bật quạt, ta bỏ lỡ thời gian chuẩn bị trước tiết học.
 
 ### 02 · Đặt vấn đề và mục tiêu · 25 giây
 
@@ -362,7 +362,7 @@ flowchart LR
     end
 ```
 
-Đặt [can_access()](Slide_Code.md#s19) cạnh API. Nginx kết thúc TLS, Mosquitto giới hạn topic theo tài khoản thiết bị, API kiểm tra quyền từng phòng. Mật khẩu dùng scrypt, phiên trên SQLite. Nhóm dùng systemd quản lý dịch vụ. Chi tiết cấu hình ở slide dự phòng D.
+Người trình bày: Nguyễn Gia Khánh theo phân công ở báo cáo 8.1. Đặt [can_access()](Slide_Code.md#s19) cạnh API. Nginx kết thúc TLS, Mosquitto giới hạn topic theo tài khoản thiết bị, API kiểm tra quyền từng phòng. Mật khẩu dùng scrypt, phiên trên SQLite. Nhóm dùng systemd quản lý dịch vụ. Mỗi quy tắc an toàn được thực thi ở hai điểm độc lập: ACL của broker đi cùng việc receiver kiểm tra lại topic, `device_id` và nguồn; hạn lệnh 5 giây ở máy chủ đi cùng cửa sổ đồng hồ 15 giây và kiểm tra `target` trên firmware. Báo cáo 3.7 có mô hình đe dọa, bảng kiểm soát theo từng lớp và các cặp phòng thủ nhiều lớp để trả lời sâu hơn. Ba thiếu sót còn lại cần nêu thẳng: OTA có chữ ký, mTLS và nhật ký quản trị. Chi tiết cấu hình ở slide dự phòng D.
 
 <a id="part4"></a>
 ## 04. Trình diễn sản phẩm
@@ -463,7 +463,7 @@ Gắn nhãn “Ước tính” theo báo cáo §6.4. Chi phí VPS và bảo trì
 
 > Khi mất mạng, ESP32 vẫn có thể kích rơ-le theo lịch đã lưu nếu đồng hồ hợp lệ và thiết bị ở chế độ tự động.
 
-Trở lại trục thời gian slide 01. Thay đổi lịch trong lúc mất mạng phải chờ đồng bộ. Đối chiếu báo cáo chương 8 và phụ lục L. Thêm dòng đóng góp theo tên thật, phần việc và commit hoặc test đã xác nhận. Kết thúc bằng hỏi đáp.
+Trở lại trục thời gian slide 01. Thay đổi lịch trong lúc mất mạng phải chờ đồng bộ. Phân công theo báo cáo 8.1 và phụ lục L: Bùi Tiến Dũng phụ trách thiết bị và firmware, Nguyễn Thị Hải Linh phụ trách backend cùng dashboard, Nguyễn Gia Khánh phụ trách VPS, triển khai và bảo mật. Kết thúc bằng hỏi đáp.
 
 ## Slide dự phòng
 
@@ -472,8 +472,8 @@ Trở lại trục thời gian slide 01. Thay đổi lịch trong lúc mất m�
 | A | Vì sao rơ-le hoặc radar hoạt động khác cấu hình mặc định? | [Sơ đồ đấu nối](ESP32_Wiring.drawio.xml), báo cáo D, H.4–H.5 |
 | B | Vì sao tự viết backend? | [So sánh với ThingsBoard và 9 bài lab](Assignments_and_IoT_Backend.md) |
 | C | Mẫu phát lại được lưu và truy vấn thế nào? | [ERD tám bảng](Database_Schema.mmd), phụ lục E, [kiểm thử gửi bù](../tests/test_receiver.py#L80) |
-| D | Khi bàn giao, cần kiểm tra quyền truy cập và TLS thế nào? | [Cấu hình triển khai](Slide_Code.md#s19), báo cáo J–K |
-| E | Mỗi thành viên phụ trách gì? | Báo cáo 8 và L, bổ sung tên, MSSV và bằng chứng trước buổi trình bày |
+| D | Khi bàn giao, cần kiểm tra quyền truy cập và TLS thế nào? | [Cấu hình triển khai](Slide_Code.md#s19), [thiết kế bảo mật](IoT_Group11_Report.md#37-security-design) ở báo cáo 3.7, hồ sơ J và K |
+| E | Mỗi thành viên phụ trách gì? | [Bảng phân công đã điền tên và MSSV](IoT_Group11_Report.md#81-role-allocation-by-architecture-layer) ở báo cáo 8.1; còn thiếu work log 8.2 và đánh giá đồng cấp L.2 |
 | F | API nào cho phép thay đổi lịch? | Báo cáo F và [máy chủ HTTP](../backend/server.py) |
 | G | Chi phí, tiêu chí bảo mật và phép đo lấy từ đâu? | Báo cáo B, I, J, chương 9 và [dữ liệu gốc](../evaluation/results/) |
 
