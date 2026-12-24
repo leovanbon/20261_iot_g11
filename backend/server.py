@@ -13,6 +13,7 @@ from backend.access import SESSION_LIFETIME, Sessions, load_site, session_cookie
 from backend.commands import deliver, queue_command, recent_commands, sync_status
 from backend.planning import fan_windows, predictions, save_class, save_override
 from backend.receiver import Receiver
+from backend import firmware
 from backend.scheduler import scheduler
 from backend.storage import RoomStorage, is_online, latest
 from common import validate_config
@@ -93,6 +94,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlparse(self.path)
+        if url.path.startswith('/api/firmware/'):
+            if not (SECURE_COOKIE and TRUST_PROXY and PUBLIC_ORIGIN and PUBLIC_ORIGIN.startswith('https://')
+                    and self.client_address[0] == '127.0.0.1'):
+                return self.reply({'error': 'Unavailable'}, 404)
+            return firmware.serve(self, url.path.removeprefix('/api/firmware/'), ROOMS)
         if url.path in ('/', '/app.js', '/style.css'):
             name, mime = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
                           '/style.css': ('style.css', 'text/css')}[url.path]

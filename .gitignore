@@ -28,3 +28,9 @@ site.json
 *.key
 *.crt
 *.p12
+
+# Device-specific OTA configuration and private firmware images
+firmware/sensor_console/ota_config.h
+*.bin
+*.ota
+*.elf

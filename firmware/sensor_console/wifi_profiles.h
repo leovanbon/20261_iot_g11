@@ -7,13 +7,15 @@
 #endif
 
 namespace wifi_profiles {
+inline unsigned profile = 1;
 inline void poll(uint64_t now, bool hasIP) {
   static uint64_t nextAttempt = 0;
   static bool fallback = false;
   if (hasIP || now < nextAttempt) return;
   if (nextAttempt) WiFi.disconnect(false, false, 0);
   nextAttempt = now + 12000;
-  Serial.printf("Wi-Fi trying profile %u\n", fallback ? 2U : 1U);
+  profile = fallback ? 2U : 1U;
+  Serial.printf("Wi-Fi trying profile %u\n", profile);
 #ifdef G11_WIFI_FALLBACK_SSID
   if (fallback) WiFi.begin(G11_WIFI_FALLBACK_SSID, G11_WIFI_FALLBACK_PASSWORD);
   else WiFi.begin(G11_WIFI_SSID, G11_WIFI_PASSWORD);

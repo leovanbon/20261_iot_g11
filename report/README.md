@@ -1,27 +1,20 @@
-# Nhóm 11 · Báo cáo và thuyết trình IT4735E
+# Tài liệu bảo vệ và sơ đồ · Nhóm 11
 
-Bắt đầu với [dàn ý 28 slide](Slide_Outline.md) khi dựng bài thuyết trình. Dùng [báo cáo chính](IoT_Group11_Report.md) để kiểm tra lập luận và tra cứu phụ lục A–L.
+Thư mục này chứa tài liệu phục vụ buổi bảo vệ. Báo cáo chính của dự án là
+[README.md](../README.md) ở thư mục gốc (tiếng Anh, đủ 9 chương và phụ lục
+A–L). Sổ vận hành tiếng Việt là [docs/Runbook_vi.md](../docs/Runbook_vi.md).
 
-## Chuẩn bị thuyết trình
-
-| Tài liệu | Cách dùng |
+| Tệp | Nội dung |
 |---|---|
-| [Dàn ý 15 phút](Slide_Outline.md) | Sáu phần, gồm 2 phút trình diễn. Nội dung tiếng Việt, sơ đồ tiếng Anh. |
-| [Trích mã cho slide 05–19](Slide_Code.md) | Chọn đoạn chiếu và mở mã gốc khi cần giải thích. |
-| [Đối chiếu với báo cáo](Slide_Review.md) | Tra nguồn số liệu, phân biệt phép đo phần cứng, mô phỏng và mô hình. |
-| [Bản rút gọn 12 phút](Slide_Outline_12min.md) | 15 slide có số thứ tự riêng. |
+| [Slide_Outline.md](Slide_Outline.md) | Dàn ý 28 slide cho bảo vệ 15 phút; ghi chú Nói/Chỉ vào/Chuyển tiếp/Nếu bị hỏi; slide dự phòng A–G |
+| [Slide_Code.md](Slide_Code.md) | Đoạn mã nguồn theo slide 05–19 |
+| [Occupancy_and_Ventilation.md](Occupancy_and_Ventilation.md) | Thiết kế bộ điều khiển theo hiện diện và quy trình thử radar |
+| [Assignments_and_IoT_Backend.md](Assignments_and_IoT_Backend.md) | Đối chiếu chín bài lab với bản triển khai; so sánh ThingsBoard |
+| [Database_Schema.mmd](Database_Schema.mmd) | ERD tám bảng, dùng cho phụ lục E và slide dự phòng C |
+| [ESP32_Wiring.drawio.xml](ESP32_Wiring.drawio.xml) | Sơ đồ đấu nối bản đã lắp (GPIO32, rơ-le kích mức cao) |
+| [screens/](screens) | Ảnh chụp dashboard mô phỏng cục bộ từ `evaluation/check_dashboard.py` |
+| [archive/](archive) | Bản thảo thuyết trình trước khi chuyển sang lập lịch theo thời khóa biểu và hai bộ ngưỡng; chỉ để tham chiếu |
 
-## Hình và bằng chứng
-
-- [Sơ đồ đấu nối ESP32](ESP32_Wiring.drawio.xml) dùng cho slide 07. Mở bằng draw.io.
-- [ERD tám bảng](Database_Schema.mmd) dùng cho phụ lục E và trang dự phòng C. Slide 10 trình bày cách lưu mẫu và truy vấn lịch sử.
-- [Ảnh giao diện](screens/) chụp từ mô phỏng cục bộ. Kịch bản trình diễn ở slide 20–21.
-- [Kết quả đánh giá](../evaluation/results/) cung cấp bằng chứng cho slide 22–26. Giữ nhãn nguồn dữ liệu khi dựng biểu đồ.
-- [Radar và điều khiển quạt](Occupancy_and_Ventilation.md) giải thích hai bộ đếm và các phép thử còn thiếu.
-- [Từ bài tập đến hệ thống thực tế](Assignments_and_IoT_Backend.md) trình bày lựa chọn nền tảng và so sánh với ThingsBoard.
-
-## Trước khi nộp
-
-Xác nhận danh sách thành viên, MSSV, đóng góp, ảnh phần cứng và giá linh kiện. Giữ rõ giới hạn của đợt chạy liên tục và các mục còn thiếu trong phụ lục I–L.
-
-[Bản thuyết trình kỹ thuật cũ](archive/Group11_Defense.md) được lưu để tra cứu lịch sử. Thuật toán điều khiển và lập lịch hiện tại ở slide 12–15. Xem [README dự án](../README.md) để chạy hệ thống.
+Quy ước: chữ trên slide là tiếng Việt, nhãn trong hình là tiếng Anh; báo cáo
+viết bằng tiếng Anh. Khi sửa cơ chế, cập nhật README.md gốc trước rồi mới tới
+các tệp trong thư mục này.

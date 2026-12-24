@@ -50,6 +50,9 @@ int main() {
   wifi_profiles::poll(60001, false);
 #ifdef DUAL
   assert(WiFi.attempts == "psp");
+  assert(wifi_profiles::profile == 1);
+  wifi_profiles::poll(72001, false);
+  assert(wifi_profiles::profile == 2);
 #else
   assert(WiFi.attempts == "ppp");
 #endif

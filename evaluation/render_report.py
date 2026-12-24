@@ -257,7 +257,7 @@ def report(output, profile):
         "gồm các lần backend gửi lại.",
         '',
         '[Thống kê JSON](do-that-vps.json) · [Benchmark từ ESP32 tới Firefox](benchmark-cuoi-ky.md) · '
-        '[Cách trích thống kê](../../README.md).',
+        '[Cách trích thống kê](../../docs/Runbook_vi.md).',
         '',
     ]
     (output/'bao-cao-ket-qua.md').write_text('\n'.join(lines), encoding='utf-8')

@@ -21,6 +21,8 @@
 #define G11_DEVICE_ID "esp32-room01-01"
 #endif
 
+#include "ota.h"
+
 namespace telemetry {
 constexpr size_t COMMAND_CAPACITY = 2048;
 constexpr size_t SAMPLE_CAPACITY = 1024;
@@ -325,11 +327,17 @@ inline int publish(const Sample &sample, uint64_t ageMs, bool buffered) {
     const auto &t = control::config;
     const int controlLength = snprintf(
         payload + length, sizeof(payload) - length,
+#ifdef G11_RELEASE
+        ",\"firmware_version\":%u,\"ota_trial\":%s,\"wifi_profile\":%u"
+#endif
         ",\"alarm\":%s,\"fan\":%s,\"mode\":\"%s\",\"schedule_revision\":%llu,"
         "\"profile\":\"%s\",\"vacancy_remaining_s\":%lu,\"fan_reason\":\"%s\","
         "\"config\":{\"temp_on\":%.17g,\"temp_off\":%.17g,\"co2_on\":%.17g,\"co2_off\":%.17g,"
         "\"vacant_temp_on\":%.17g,\"vacant_temp_off\":%.17g,\"vacancy_seconds\":%lu,"
         "\"temp_alarm\":%.17g,\"co2_alarm\":%.17g,\"humidity_alarm\":%.17g}}",
+#ifdef G11_RELEASE
+        G11_RELEASE, ota::trial ? "true" : "false", wifi_profiles::profile,
+#endif
         control::alarm ? "true" : "false", control::fan ? "true" : "false",
         control::manualMode ? "manual" : "auto",
         static_cast<unsigned long long>(control::schedule.revision),
@@ -346,6 +354,9 @@ inline void flushSamples(uint64_t now) {
   int messageId;
   while (xQueueReceive(publishAcks, &messageId, 0) == pdTRUE) {
     if (pendingActive && messageId == pendingMessageId) {
+#ifdef G11_RELEASE
+      ota::acknowledged = true;
+#endif
       pendingActive = false;
       pendingMessageId = -1;
       retryAtMs = 0;
@@ -389,6 +400,9 @@ inline void flushSamples(uint64_t now) {
 inline void poll() {
   const uint64_t now = uptimeMs();
   wifi_profiles::poll(now, hasIP);
+#ifdef G11_RELEASE
+  ota::poll(now, hasIP && connected);
+#endif
   if (!client) return;
   clock_sync::poll(hasIP, now);
   if (!started && hasIP && now >= retryAtMs) {

@@ -532,8 +532,8 @@ python3 run.py
    three dependencies for scheduled control during a network outage. These are a saved
    window, valid device time and automatic mode.
 
-Keep the [benchmark tables](../IoT_Group11_Report.md#53-hardware-benchmark-results)
-and [trial log](../IoT_Group11_Report.md#appendix-i-trial-operation-log) available
+Keep the [benchmark tables](../../README.md#53-hardware-benchmark-results)
+and [trial log](../../README.md#appendix-i-trial-operation-log) available
 for questions. The key design decision is that the server plans future
 operation while the ESP32 makes the final relay decision.
 

@@ -234,7 +234,7 @@ ordering and schedule recovery before moving physical devices.
 
 Lab 9 compared HTTP with and without connection reuse against MQTT on
 loopback. Its result informs protocol selection, but the network, TLS path
-and device differ from our VPS setup. Use the [project measurements](IoT_Group11_Report.md#53-hardware-benchmark-results)
+and device differ from our VPS setup. Use the [project measurements](../README.md#53-hardware-benchmark-results)
 for claims about this system.
 
 ## 5. How to demonstrate the design
@@ -250,7 +250,7 @@ A replay enters history without creating live state. A fresh sample establishes
 live state. The repeated replay is ignored.
 
 For the class and command paths, run `python3 run.py` and follow the
-[simulator walkthrough](IoT_Group11_Report.md#g2-demo-script). The
+[simulator walkthrough](../README.md#g2-demo-script). The
 [room isolation test](../tests/test_project.py#L208) checks server permissions.
 The [schedule test](../tests/test_project.py#L244) exercises edits and device
 synchronization. Verify actual relay operation during a Wi-Fi outage on a

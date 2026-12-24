@@ -337,3 +337,28 @@ def digest(password, salt):
         proxy_read_timeout 180s;
     }
 ```
+
+**Dự phòng · tải firmware có token** · [backend/firmware.py · L14–22](../backend/firmware.py#L14)
+
+```python
+    if (not re.fullmatch(r'Bearer [a-f0-9]{64}', auth)
+            or not re.fullmatch(r'[0-9]{1,10}', version)
+            or not any(r.source == 'hardware' and r.device_id == device for r in rooms.values())):
+        return handler.reply({'error': 'Unavailable'}, 404)
+    expected = (directory/f'{device}.sha256').read_bytes().strip()
+    actual = hashlib.sha256(auth[7:].encode()).hexdigest().encode()
+    if not hmac.compare_digest(expected, actual):
+        return handler.reply({'error': 'Unavailable'}, 404)
+```
+
+**Dự phòng · ký gói OTA** · [firmware/ota.py · L47–53](../firmware/ota.py#L47)
+
+```python
+def package(key, marker, device, version, image):
+    if not image.startswith(b'\xe9') or len(image) > SLOT_SIZE or marker.encode()+b'\0' not in image:
+        raise ValueError('Wrong target, build, key, token or partition size')
+    header = HEADER.pack(version, device.encode(), hashlib.sha256(image).digest())
+    signature = key.sign(header, ec.ECDSA(hashes.SHA256()))
+    r, s = utils.decode_dss_signature(signature)
+    return header + r.to_bytes(32, 'big') + s.to_bytes(32, 'big') + image
+```

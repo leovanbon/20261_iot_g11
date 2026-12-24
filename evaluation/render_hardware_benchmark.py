@@ -161,7 +161,7 @@ def main():
     ]
     if offline:
         lines.append('- [Ngoại tuyến và phục hồi](do-tre-offline-thiet-bi-that.json)')
-    lines.extend(['', '[Cách chạy lại phép đo](../../README.md).', ''])
+    lines.extend(['', '[Cách chạy lại phép đo](../../docs/Runbook_vi.md).', ''])
     (RESULTS / 'benchmark-cuoi-ky.md').write_text('\n'.join(lines), encoding='utf-8')
     csv_export(display, commands, offline)
     plots(display, commands)
