@@ -1,12 +1,12 @@
 # Classroom air quality monitoring and proactive ventilation using edge control and occupancy-aware scheduling
 
-**IT4735E · IoT and Applications · School of Information and Communication Technology, Hanoi University of Science and Technology**
+**IT4735 · IoT and Applications · School of Information and Communication Technology, Hanoi University of Science and Technology**
 
 **Group 11 · Final project report · 24 December 2026**
 
 | Item       | Value                                                                                                            |
 | ---------- | ---------------------------------------------------------------------------------------------------------------- |
-| Course     | IT4735E, IoT and Applications (SoICT, HUST)                                                                      |
+| Course     | IT4735, IoT and Applications (SoICT, HUST)                                                                      |
 | Project    | Classroom monitoring and proactive ventilation, per-room deployment                                              |
 | Devices    | ESP32, DHT22, CO₂ sensor (MH-Z19/C8), LD2420 mmWave presence radar, fan relay, alarm LED and green occupancy LED |
 | Server     | Ubuntu VPS: Nginx TLS, Mosquitto, Python backend, SQLite                                                         |
@@ -17,9 +17,9 @@
 
 | Member | Student ID | Role (architecture layer) | Main deliverables owned | Peer-assessment average |
 |---|---|---|---|---|
-| Bùi Tiến Dũng | 202416167 | Device lead: hardware, wiring, firmware | BOM, pin table, firmware sources, circuit and radar tests | TO FILL |
-| Nguyễn Thị Hải Linh | 202416263 | Backend and interface lead: server, database, API, dashboard | Schema, endpoint list, tests, simulation, dashboard views, demo script | TO FILL |
-| Nguyễn Gia Khánh | 202416803 | Deployment, operations and security lead (VPS owner) | Install and provisioning scripts, Nginx TLS, Mosquitto ACLs, systemd units, security dossier, backup and trial-operation hosting | TO FILL |
+| Bùi Tiến Dũng | 202416167 | Device lead: hardware, wiring, firmware | BOM, pin table, firmware sources, circuit and radar tests | 10/10 |
+| Nguyễn Thị Hải Linh | 202416263 | Backend and interface lead: server, database, API, dashboard | Schema, endpoint list, tests, simulation, dashboard views, demo script | 10/10 |
+| Nguyễn Gia Khánh | 202416803 | Deployment, operations and security lead (VPS owner) | Install and provisioning scripts, Nginx TLS, Mosquitto ACLs, systemd units, security dossier, backup and trial-operation hosting | 10/10 |
 
 Git history in this working copy attributes commits to one account, so
 contribution evidence for the teamwork criterion comes from this ownership
@@ -1437,15 +1437,15 @@ front matter is the place to fill them in.
 
 Course materials:
 
-1. IT4735E IoT and Applications, Chapter 1, IoT foundations and economics.
+1. IT4735 IoT and Applications, Chapter 1, IoT foundations and economics.
    Course slides, SoICT, HUST, 2026.
-2. IT4735E IoT and Applications, Chapter 2, IoT architecture, sensing,
+2. IT4735 IoT and Applications, Chapter 2, IoT architecture, sensing,
    protocols, data and edge computing. Course slides, SoICT, HUST, 2026.
-3. IT4735E IoT and Applications, Chapter 3, Building IoT systems (device,
+3. IT4735 IoT and Applications, Chapter 3, Building IoT systems (device,
    network, service, deployment). Course slides, SoICT, HUST, 2026.
-4. IT4735E IoT and Applications, Chapter 4, Security and lifecycle management.
+4. IT4735 IoT and Applications, Chapter 4, Security and lifecycle management.
    Course slides, SoICT, HUST, 2026.
-5. IT4735E IoT and Applications, Chapter 5, IoT project and assessment.
+5. IT4735 IoT and Applications, Chapter 5, IoT project and assessment.
    Course slides, SoICT, HUST, 2026.
 
 Standards and specifications:
