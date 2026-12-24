@@ -88,11 +88,12 @@ stage() {
     if ! id mosquitto >/dev/null 2>&1; then
         useradd --system --user-group --home-dir /var/lib/mosquitto --shell /usr/sbin/nologin mosquitto
     fi
-    install -d -m 0755 /opt/iot-g11/{backend,web,bin,deploy/ubuntu} /var/www/iot-g11-acme
+    install -d -m 0755 /opt/iot-g11/{backend,web,bin,simulator,deploy/ubuntu} /var/www/iot-g11-acme
     install -d -o root -g iot-g11 -m 0750 /etc/iot-g11 /etc/iot-g11/mqtt-client
     install -d -o root -g mosquitto -m 0750 /etc/mosquitto/iot-g11{,/listeners}
     if [ "$project" != /opt/iot-g11 ]; then
         install -m 0644 "$project/common.py" /opt/iot-g11/
+        install -m 0644 "$project/simulator/device.py" /opt/iot-g11/simulator/
         install -m 0644 "$project"/backend/*.py /opt/iot-g11/backend/
         install -m 0644 "$project"/web/{index.html,app.js,style.css} /opt/iot-g11/web/
         find "$source_dir" -maxdepth 1 -type f -exec install -m 0644 -t /opt/iot-g11/deploy/ubuntu/ {} +

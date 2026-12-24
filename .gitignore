@@ -1,6 +1,30 @@
 __pycache__/
 *.pyc
-data/
-.env
 *.log
-wifi_config.h
+
+# Runtime data and databases
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Local environment files
+.env
+.env.*
+
+# Firmware Wi-Fi/MQTT credentials (keep the example template)
+firmware/sensor_console/wifi_config.h
+firmware/sensor_console/wifi_config.*.h
+!firmware/sensor_console/wifi_config.example.h
+
+# Provisioned secrets and broker credentials
+bootstrap.json
+site.json
+*.passwd
+*.acl
+
+# Keys and certificates
+*.pem
+*.key
+*.crt
+*.p12

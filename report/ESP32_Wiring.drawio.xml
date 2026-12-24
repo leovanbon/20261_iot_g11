@@ -1,0 +1,200 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram name="Mạch ESP32" id="g11-wiring">
+    <mxGraphModel page="1" pageWidth="1600" pageHeight="900" grid="1" gridSize="10" background="#FFFFFF">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" value="Sơ đồ nối mạch ESP32" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=40;fontFamily=Arial;fontStyle=1;align=left;">
+          <mxGeometry x="52" y="24" width="1100" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="id" parent="1" value="IT4735E   /   NHÓM 11" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#007C76;fontSize=21;fontFamily=Arial;fontStyle=1;align=right;">
+          <mxGeometry x="1220" y="30" width="320" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="s" parent="1" value="CẢM BIẾN" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#007C76;fontSize=20;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="50" y="100" width="370" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="out" parent="1" value="ĐIỀU KHIỂN VÀ HIỂN THỊ" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#7444A5;fontSize=20;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1090" y="100" width="460" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="board" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#16324B;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=22;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="565" y="105" width="470" height="625" as="geometry" />
+        </mxCell>
+        <mxCell id="head" parent="1" value="ESP32" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#FFFFFF;fontSize=34;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="575" y="122" width="450" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="power" parent="1" value="3V3     /     5 V     /     GND" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#2A4B66;strokeColor=none;strokeWidth=2;fontColor=#FFFFFF;fontSize=21;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="600" y="656" width="400" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="dht" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#EFF9F8;strokeColor=#96CFC9;strokeWidth=2;fontColor=#16324B;fontSize=22;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="50" y="160" width="370" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="dhttitle" parent="1" value="DHT22" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=24;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="60" y="172" width="215" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="dhtv" parent="1" value="VCC  ·  3V3" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#B33B31;fontSize=19;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="65" y="224" width="205" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="dhtground" parent="1" value="GND" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=19;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="65" y="268" width="205" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="co" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#EFF9F8;strokeColor=#96CFC9;strokeWidth=2;fontColor=#16324B;fontSize=22;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="50" y="350" width="370" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cotitle" parent="1" value="MH-Z19 / C8" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=24;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="60" y="362" width="215" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="cov" parent="1" value="VCC  ·  5 V" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#B33B31;fontSize=19;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="65" y="414" width="205" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="coground" parent="1" value="GND" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=19;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="65" y="458" width="205" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="rad" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#EFF9F8;strokeColor=#96CFC9;strokeWidth=2;fontColor=#16324B;fontSize=22;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="50" y="560" width="370" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="radtitle" parent="1" value="LD2420" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=24;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="60" y="572" width="215" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="radv" parent="1" value="VCC  ·  5 V" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#B33B31;fontSize=19;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="65" y="624" width="205" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="radground" parent="1" value="GND" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=19;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="65" y="668" width="205" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="data" parent="1" value="DATA" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#007C76;strokeColor=none;strokeWidth=2;fontColor=#FFFFFF;fontSize=20;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="290" y="224" width="130" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="datap" parent="1" value="GPIO27" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#E4F5FF;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=21;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="565" y="224" width="175" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="data-datap" edge="1" parent="1" source="data" target="datap" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=3;strokeColor=#007C76;startArrow=block;endArrow=block;endFill=1;startFill=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tx" parent="1" value="TX" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#2156A5;strokeColor=none;strokeWidth=2;fontColor=#FFFFFF;fontSize=20;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="290" y="388" width="130" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="txp" parent="1" value="GPIO16  RX" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#E4F5FF;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=21;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="565" y="388" width="175" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="tx-txp" edge="1" parent="1" source="tx" target="txp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=3;strokeColor=#2156A5;startArrow=none;endArrow=block;endFill=1;startFill=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rx" parent="1" value="RX" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#2156A5;strokeColor=none;strokeWidth=2;fontColor=#FFFFFF;fontSize=20;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="290" y="458" width="130" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="rxp" parent="1" value="GPIO17  TX" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#E4F5FF;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=21;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="565" y="458" width="175" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="rx-rxp" edge="1" parent="1" source="rx" target="rxp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=3;strokeColor=#2156A5;startArrow=block;endArrow=none;endFill=1;startFill=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ot" parent="1" value="OT2" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#007C76;strokeColor=none;strokeWidth=2;fontColor=#FFFFFF;fontSize=20;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="290" y="608" width="130" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="otp" parent="1" value="GPIO32" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#E4F5FF;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=21;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="565" y="608" width="175" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="ot-otp" edge="1" parent="1" source="ot" target="otp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=3;strokeColor=#007C76;startArrow=none;endArrow=block;endFill=1;startFill=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pull" parent="1" value="10 kΩ ↑ 3V3" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#007C76;fontSize=18;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="420" y="187" width="145" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="uart" parent="1" value="9600 8N1" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#2156A5;fontSize=17;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="421" y="425" width="143" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="relay" parent="1" value="" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#F6F2FC;strokeColor=#C9B3E1;strokeWidth=2;fontColor=#16324B;fontSize=22;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1180" y="160" width="370" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="relayname" parent="1" value="Relay quạt" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=24;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1190" y="165" width="350" height="43" as="geometry" />
+        </mxCell>
+        <mxCell id="in" parent="1" value="IN" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#7444A5;strokeColor=none;strokeWidth=2;fontColor=#FFFFFF;fontSize=20;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1180" y="224" width="80" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="relaypower" parent="1" value="VCC  ·  5 V     /     GND" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=19;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1270" y="224" width="270" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="contacts" parent="1" value="COM – NO    →    Quạt" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#7444A5;fontSize=21;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1190" y="274" width="350" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="high" parent="1" value="Active HIGH" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#7444A5;fontSize=18;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1038" y="187" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="relayp" parent="1" value="GPIO26" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#F4ECFF;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=21;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="860" y="224" width="175" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="relayp-in" edge="1" parent="1" source="relayp" target="in" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=3;strokeColor=#7444A5;startArrow=none;endArrow=block;endFill=1;startFill=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="alarmp" parent="1" value="GPIO25" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#F4ECFF;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=21;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="860" y="423" width="175" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="alarmtitle" parent="1" value="LED cảnh báo" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#B33B31;fontSize=24;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1080" y="365" width="460" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="alarmr" parent="1" value="330 Ω" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#B33B31;strokeWidth=2;fontColor=#16324B;fontSize=19;fontFamily=Arial;fontStyle=1;rounded=0;">
+          <mxGeometry x="1090" y="424" width="155" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="alarm" parent="1" value="LED" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#B33B31;strokeColor=none;strokeWidth=2;fontColor=#FFFFFF;fontSize=16;fontFamily=Arial;fontStyle=1;ellipse;shape=ellipse;">
+          <mxGeometry x="1300" y="412" width="66" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="alarmg" parent="1" value="GND" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#E8EEF3;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=19;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1430" y="424" width="110" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="alarmp-alarmr" edge="1" parent="1" source="alarmp" target="alarmr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=3;strokeColor=#B33B31;startArrow=none;endArrow=none;endFill=1;startFill=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="alarmr-alarm" edge="1" parent="1" source="alarmr" target="alarm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=3;strokeColor=#B33B31;startArrow=none;endArrow=none;endFill=1;startFill=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="alarm-alarmg" edge="1" parent="1" source="alarm" target="alarmg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=3;strokeColor=#16324B;startArrow=none;endArrow=none;endFill=1;startFill=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="alarma" parent="1" value="A" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#B33B31;fontSize=16;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1260" y="398" width="36" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="alarmk" parent="1" value="K" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=16;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1370" y="398" width="36" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="presencep" parent="1" value="GPIO23" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#F4ECFF;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=21;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="860" y="608" width="175" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="presencetitle" parent="1" value="LED hiện diện xanh" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#167649;fontSize=24;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1080" y="550" width="460" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="presencer" parent="1" value="220–330 Ω" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#167649;strokeWidth=2;fontColor=#16324B;fontSize=19;fontFamily=Arial;fontStyle=1;rounded=0;">
+          <mxGeometry x="1090" y="609" width="155" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="presence" parent="1" value="LED" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#167649;strokeColor=none;strokeWidth=2;fontColor=#FFFFFF;fontSize=16;fontFamily=Arial;fontStyle=1;ellipse;shape=ellipse;">
+          <mxGeometry x="1300" y="597" width="66" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="presenceg" parent="1" value="GND" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#E8EEF3;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=19;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1430" y="609" width="110" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="presencep-presencer" edge="1" parent="1" source="presencep" target="presencer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=3;strokeColor=#167649;startArrow=none;endArrow=none;endFill=1;startFill=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="presencer-presence" edge="1" parent="1" source="presencer" target="presence" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=3;strokeColor=#167649;startArrow=none;endArrow=none;endFill=1;startFill=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="presence-presenceg" edge="1" parent="1" source="presence" target="presenceg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeWidth=3;strokeColor=#16324B;startArrow=none;endArrow=none;endFill=1;startFill=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="presencea" parent="1" value="A" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#167649;fontSize=16;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1260" y="583" width="36" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="presencek" parent="1" value="K" vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=16;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="1370" y="583" width="36" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" value="Các nhãn 3V3, 5 V và GND cùng tên biểu diễn các điểm nối chung trong mạch điều khiển." vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=#EDF3F7;strokeColor=none;strokeWidth=2;fontColor=#16324B;fontSize=21;fontFamily=Arial;fontStyle=1;">
+          <mxGeometry x="50" y="770" width="1500" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="scope" parent="1" value="Sơ đồ theo chân tín hiệu, không theo vị trí chân vật lý. Phần nguồn riêng của quạt được lược bỏ." vertex="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;fillColor=none;strokeColor=none;strokeWidth=2;fontColor=#425D72;fontSize=19;fontFamily=Arial;fontStyle=0;">
+          <mxGeometry x="50" y="828" width="1500" height="40" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

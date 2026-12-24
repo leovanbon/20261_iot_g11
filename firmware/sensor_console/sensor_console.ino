@@ -129,8 +129,8 @@ void loop() {
   }
   // Start the hold with a dark half-cycle so a dropout is visible immediately.
   const bool blink = occupied && ((now - lastPresenceAt) / 500UL) % 2;
-  digitalWrite(OCCUPANCY_LED_PIN, detected || blink ? HIGH : LOW);
-  if (now - lastSampleAt < SAMPLE_INTERVAL_MS) {
+  digitalWrite(OCCUPANCY_LED_PIN, detected || blink ? HIGH : LOW); 
+  if (now - lastSampleAt < SAMPLE_INTERVAL_MS) {  // 5 secs
     delay(1);
     return;
   }

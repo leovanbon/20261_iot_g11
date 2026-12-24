@@ -250,6 +250,18 @@ REST API (JSON, trừ file tĩnh `/`, `/app.js`, `/style.css`):
 
 Thiết kế mục tiêu: một VPS Ubuntu công khai phục vụ nhiều phòng theo cấu hình, với một bộ mẫu phần cứng ở Phòng 101. Toàn bộ thành phần được cài từ `deploy/ubuntu/` và vận hành bằng systemd.
 
+### Phòng Demo trên VPS
+
+Đăng nhập bằng tài khoản quản lý Tòa A, chọn **Phòng Demo · Giả lập** rồi mở **Cài đặt → Kịch bản thử nghiệm**. Dữ liệu mô phỏng được gửi mỗi 5 giây và lưu ở `room-demo.sqlite`. Không dùng lịch sử phòng này làm số liệu đo phần cứng.
+
+1. Chọn chế độ tự động, kiểm tra không có lịch quạt đang chạy. Đặt thời gian chờ phòng trống là 10 giây như trên VPS demo (mặc định khi cài mới là 120 giây).
+2. Chọn **Phòng trống** và **Chỉ nhiệt độ cao**. Khi đã chuyển sang ngưỡng phòng trống, nhiệt độ khoảng 32 °C chưa đủ bật quạt (35 °C).
+3. Chọn **Có người**. Quạt giả lập bật vì ngưỡng hạ xuống 30 °C. Chọn **Phòng trống** và đợi 10–15 giây để thấy quạt tắt khi chuyển về ngưỡng tắt 33 °C.
+4. Chọn **Bình thường** để khôi phục điều kiện môi trường. Trạng thái có người được điều khiển riêng.
+
+Sau khi cài backend, chạy `sudo python3 -B deploy/ubuntu/demo.py` trên VPS để thêm hoặc cập nhật phòng. Script sao lưu cấu hình vào `/var/backups/g11-demo-*`, nạp lại quyền MQTT và khởi động lại backend. Dịch vụ `iot-g11-demo` dùng tài khoản riêng trên TCP loopback, chỉ nhận lệnh và gửi telemetry/ACK trong `g11/demo/`. Kiểm tra bằng `systemctl status iot-g11-demo`. Dùng `sudo systemctl disable --now iot-g11-demo` để dừng mô phỏng và giữ lịch sử phòng trên dashboard.
+
+
 ### 1. Sơ đồ mạng và cổng
 
 ```text

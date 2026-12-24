@@ -8,14 +8,17 @@ environment monitoring and proactive ventilation system.
 | [IoT_Group11_Report.md](IoT_Group11_Report.md) | The full report: main chapters 1 to 9 plus appendices A to L |
 | [Classroom presence and ventilation](Occupancy_and_Ventilation.md) | Installed LD2420 and LED behavior, dual temperature profiles, timing and hardware test record |
 | [From nine assignments to the IoT backend](Assignments_and_IoT_Backend.md) | Lab solutions, backend design, ThingsBoard trade-offs and a replay demonstration |
-| [Architecture and code walkthrough](Group11_Defense.md) | Current defense outline with 14 sections, source excerpts, Mermaid diagrams, notes and a local demonstration |
+| [Slide outline](Slide_Outline.md) | 26 slides in six sections, 15 minutes including the demo, Vietnamese slide text, Mermaid diagrams and speaker notes |
+| [Source excerpts](Slide_Code.md) | Vietnamese notes and source excerpts for slides 05–18 |
+| [Short presentation](Slide_Outline_12min.md) | 15 slides in 12 minutes |
+| [Architecture and code walkthrough](Group11_Defense.md) | Technical walkthrough with 14 sections, source excerpts, Mermaid diagrams, notes and a local demonstration |
 | [Earlier capstone presentation](Group11_Capstone_Presentation.pptx) | 40 slides with speaker notes, including 27 defense slides and 13 technical reference slides |
 | [Presentation PDF](Group11_Capstone_Presentation.pdf) | Widescreen projection copy |
 
 ## Current presentation
 
-Use [Group11_Defense.md](Group11_Defense.md) to design the slides manually.
-Sections 1–5 cover the device and network, 6–9 follow a class into the ESP32
+Start with [the slide outline](Slide_Outline.md) for the current control and scheduling logic. Use [the source excerpts](Slide_Code.md) for code. The [earlier walkthrough](Group11_Defense.md) still shows a retired history-based planner and a shared fan latch. Slides 13–14 supersede those examples.
+Walkthrough sections 1–5 cover the device and network, 6–9 follow a class into the ESP32
 schedule, and 10–14 trace replay, access control and command confirmation.
 The report holds the measurements for questions. Appendix G includes
 [screenshots of the local simulator](screens/).
